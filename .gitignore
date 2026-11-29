@@ -44,3 +44,6 @@ Thumbs.db
 
 # Prisma generated files
 server/src/generated/
+
+# Raport pokrycia testów (npm run test:coverage)
+server/coverage/
