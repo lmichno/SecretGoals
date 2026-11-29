@@ -45,10 +45,10 @@ export async function registerUser({ email, password }: Credentials): Promise<Cu
       })
     } catch (error) {
       if (!isUniqueConstraintError(error)) throw error
-      const target = error.meta?.target
-      const fields = Array.isArray(target) ? target : [String(target)]
-      // Ktoś w tym samym momencie zarejestrował ten e-mail
-      if (fields.some((field) => String(field).includes('email'))) {
+      // Prisma 7 z adapterem nie podaje meta.target, więc nie wiemy, które pole się powtórzyło.
+      // Sprawdzamy w bazie: jeśli e-mail jest już zajęty, ktoś zarejestrował go w tym samym momencie.
+      const emailTaken = await prisma.user.findUnique({ where: { email }, select: { id: true } })
+      if (emailTaken) {
         throw new HttpError(409, 'Konto z tym adresem e-mail już istnieje', {
           email: 'Ten adres e-mail jest już zajęty',
         })
