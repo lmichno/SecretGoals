@@ -217,3 +217,51 @@ export function computeGoalStats(
 
   return stats
 }
+
+/** Długość ciągu kolejnych dni "done" idącego od `from` w kierunku `step` (bez `from`, gdy pusty) */
+function doneRunFrom(doneDays: Set<Day>, from: Day, step: 1 | -1): number {
+  let length = 0
+  for (let day = from; doneDays.has(day); day = addDays(day, step)) length++
+  return length
+}
+
+/**
+ * Kamienie milowe, które wpadają po dodaniu wpisu `added` do `before` (ADR-019).
+ * Seria dzienna liczy tylko ciągłe, potwierdzone dni: luka do uzupełnienia nie łączy ciągów.
+ * Deduplikacja "raz na cel" (kwota, tygodnie) jest w serwisie, po istniejących postach.
+ */
+export function newMilestones(
+  goal: StatsGoal,
+  before: StatsEntry[],
+  added: StatsEntry,
+  today: Day
+): MilestoneKey[] {
+  if (goal.type === 'daily_streak') {
+    if (added.kind !== 'done') return []
+    const doneDays = new Set(before.filter((e) => e.kind === 'done').map((e) => e.day))
+    const left = doneRunFrom(doneDays, addDays(added.day, -1), -1)
+    const right = doneRunFrom(doneDays, addDays(added.day, 1), 1)
+    const previous = Math.max(left, right)
+    const joined = left + 1 + right
+    return STREAK_MILESTONES.filter((t) => previous < t && t <= joined).map(
+      (t): MilestoneKey => `streak_${t}`
+    )
+  }
+
+  if (goal.type === 'amount') {
+    if (added.kind !== 'deposit') return []
+    const target = toGrosze(goal.targetValue ?? 0)
+    const s0 = sumGrosze(before)
+    const s1 = s0 + toGrosze(added.value)
+    const keys: MilestoneKey[] = AMOUNT_MILESTONES_PERCENT.filter(
+      (p) => s0 * 100 < p * target && p * target <= s1 * 100
+    ).map((p): MilestoneKey => `amount_${p}`)
+    if (s0 < target && target <= s1) keys.push('completed')
+    return keys
+  }
+
+  if (added.kind !== 'session') return []
+  const w0 = currentWeekStreak(goal, before, today)
+  const w1 = currentWeekStreak(goal, [...before, added], today)
+  return WEEK_MILESTONES.filter((t) => w0 < t && t <= w1).map((t): MilestoneKey => `weeks_${t}`)
+}
