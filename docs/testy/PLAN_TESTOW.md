@@ -13,18 +13,21 @@ Testujemy to, co jest już zaimplementowane:
 
 - **US01** rejestracja, logowanie, anonimowy alias, sesja w ciasteczku `sg_token` (JWT, httpOnly),
 - **US02** dodawanie celu i lista celów (`POST/GET /api/goals`, `GET /api/goals/:id`),
+- **US03** aktualizowanie postępów: zapis, uzupełnianie dni, cofanie, historia, statystyki celu,
+  kamienie milowe, decyzja po terminie (`/api/goals/:id/progress`, `PATCH /api/goals/:id`,
+  `PATCH /api/posts/:id`, reguły w ADR-019),
 - wspólne elementy backendu: walidacja, format błędów `{ error, fields? }` (ADR-006),
   `GET /api/health`.
 
-Poza zakresem tej wersji: US03–US05 (jeszcze ich nie ma), testy jednostkowe komponentów React,
+Poza zakresem tej wersji: US04–US05 (jeszcze ich nie ma), testy jednostkowe komponentów React,
 bezpieczeństwo poza tym, co wynika z kryteriów US01 (np. pentesty), dostępność (WCAG).
 
 ## 2. Poziomy testów w skrócie
 
 | Poziom | Co sprawdza | Narzędzia | Gdzie | Stan |
 | --- | --- | --- | --- | --- |
-| Jednostkowe | czyste funkcje i pojedyncze moduły bez bazy i HTTP | Vitest, `vi.mock` | `server/test/unit/` | zrobione: 70 testów |
-| Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 54 testy (US01, US02, health) |
+| Jednostkowe | czyste funkcje i pojedyncze moduły bez bazy i HTTP | Vitest, `vi.mock` | `server/test/unit/` | zrobione: 133 testy |
+| Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 93 testy (US01, US02, US03, health) |
 | Wydajnościowe | czas odpowiedzi i odsetek błędów API pod obciążeniem | k6 | `server/perf/` (plan) | zaplanowane |
 | Akceptacyjne (UAT przez UI) | scenariusze z kryteriów akceptacji w przeglądarce, telefon i komputer | Playwright + sesja z osobami spoza zespołu | `e2e/` (plan) | zaplanowane |
 
@@ -44,6 +47,11 @@ zegara systemowego, atrapy (`vi.mock`) w miejscu klienta Prisma tam, gdzie modu�
 | --- | --- |
 | `utils/validation.ts` (`parseCredentials`) | normalizacja e-maila, puste i nietekstowe pola, format i długość e-maila, reguły hasła tylko przy rejestracji, limit 72 bajtów bcrypt |
 | `utils/goalValidation.ts` | strefa czasowa Europe/Warsaw (też czas letni), wartości domyślne, zbieranie wszystkich błędów naraz, granice kwoty i licznika, poprawność dat (29 lutego), pomijanie pól spoza listy |
+| `domain/days.ts` | dzień w czasie polskim (23:30 UTC = następny dzień), dodawanie dni przez zmianę czasu, poniedziałek tygodnia, nieistniejące daty |
+| `domain/goalStats.ts` (`computeGoalStats`) | seria z dniem do uzupełnienia, koniec serii po 3 dniach, potknięcie, cel utworzony dziś i wieczorem, grosze (3 × 0,10 zł = 100%), tygodnie (bieżący niezaliczony nie przerywa serii), następny próg, minięty termin |
+| `domain/goalStats.ts` (`newMilestones`) | próg tylko z ciągłych dni, próg po uzupełnieniu luki, łączenie dwóch serii (tylko wyższy próg), powtórka po potknięciu, progi kwoty naraz, tygodnie |
+| `utils/progressValidation.ts` | rodzaj wpisu zależny od typu celu, kwota (granice, grosze), okno 2 dni wstecz, dzień w przyszłości i sprzed utworzenia celu, notatka (limit 500), `shareNote`, wszystkie błędy naraz |
+| `utils/goalValidation.ts` (`parseGoalUpdate`) | przedłużenie i usunięcie terminu, zakończenie i archiwizacja, pusta zmiana, nieznany status |
 | `utils/httpError.ts` | kod, komunikat i pola błędu |
 | `middleware/errorHandler.ts` | mapowanie `HttpError`, niepoprawny JSON → 400, nieznany błąd → 500 bez szczegółów, `headersSent` |
 | `services/aliasService.ts` | format aliasu, ponowne losowanie przy kolizji, wydłużenie liczby po 10 próbach, błąd po 20 |
@@ -70,6 +78,9 @@ Pliki działają po kolei, bo dzielą jedną bazę.
 | US01 sc. 2: prywatność | odpowiedzi nie zawierają `passwordHash`; e-mail dostaje tylko sam właściciel konta (rejestracja, logowanie, `/api/auth/me`); profilu publicznego jeszcze nie ma, więc pełny scenariusz sprawdzimy w UAT |
 | US01: sesja | ciasteczko `sg_token`: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=604800`, bez `Secure` poza produkcją; ten sam komunikat 401 dla złego e-maila i hasła; `/me` bez tokenu, ze sfałszowanym tokenem i po usunięciu konta (401 i wyczyszczone ciasteczko); wylogowanie |
 | US02 sc. 1 i 2 | zapis celu i post w feedzie tylko dla celu publicznego, brak nazwy → 400 bez zapisu, walidacja typu, kwoty, terminu i widoczności, limit 5 aktywnych celów, właściciel z tokenu, cudzy cel → 404 |
+| US03 sc. 1: zapis postępu | zaliczenie dnia i odświeżone statystyki, 409 przy drugim zapisie dnia, dwa równoczesne kliknięcia → jeden wpis, kilka treningów dziennie, kamień milowy z postem powiązanym z wpisem, cel prywatny bez postów, cel kwotowy kończy się sam na 100% (też przy groszach), próg raz na cel, cudzy cel → 404 |
+| US03 sc. 2: notatka | notatka prywatna domyślnie, meldunek po „Pokaż notatkę kibicom” tylko w celu publicznym, notatka przy kamieniu milowym w tym samym poście, historia z notatkami stronami po 30 |
+| US03: cofanie i termin | cofnięcie usuwa wpis i posty, cofnięcie wpłaty otwiera cel ukończony automatycznie (ręcznie zakończony zostaje), cel zarchiwizowany → 409, cudzy wpis → 404; minięty termin w statystykach, przedłużenie, ręczne zakończenie bez posta, archiwizacja; tekst „Pochwal się” na poście kamienia milowego |
 | Wspólne | niepoprawny JSON → 400, nieznana ścieżka → 404, `GET /api/health` (baza działa i nie działa) |
 
 **Błąd znaleziony przez testy:** test równoczesnych rejestracji tego samego e-maila zwracał
@@ -135,8 +146,8 @@ a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
 - Kod trafia do `main` przez PR tylko wtedy, gdy przechodzą `npm run check` i `npm test`.
 - Pokrycie kodu backendu (bez wygenerowanego klienta Prisma i `index.ts`) nie może spaść poniżej
   80% dla linii, gałęzi, funkcji i instrukcji. Próg sprawdza `npm run test:coverage` i kończy się
-  błędem, gdy nie jest spełniony. Obecnie: 99,6% linii, 96,9% gałęzi, 100% funkcji.
-- Każdy nowy scenariusz z kryteriów akceptacji (US03–US05) dostaje co najmniej jeden test
+  błędem, gdy nie jest spełniony. Obecnie (po US03): 99,8% linii, 94,4% gałęzi, 100% funkcji.
+- Każdy nowy scenariusz z kryteriów akceptacji (US04–US05) dostaje co najmniej jeden test
   komponentowy, a po powstaniu UI także test Playwright.
 - Błąd znaleziony ręcznie najpierw zapisujemy jako test, który nie przechodzi, a dopiero potem
   poprawiamy kod.
@@ -147,4 +158,5 @@ a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
 | --- | --- |
 | zajęcia 8 (sprawozdanie) | plan testów, testy jednostkowe, rozszerzone testy US01, raport pokrycia, poprawka błędu z równoczesną rejestracją |
 | do prezentacji (13.12.2026) | skrypty k6 i wyniki pomiarów, testy Playwright dla US01 i US02, sesja UAT z 3–5 osobami, podsumowanie wyników |
-| później | testy dla US03–US05, uruchamianie testów w CI przy każdym PR |
+| 3.12.2026 | testy jednostkowe i komponentowe US03 (reguły z ADR-019) |
+| później | testy dla US04–US05, uruchamianie testów w CI przy każdym PR |

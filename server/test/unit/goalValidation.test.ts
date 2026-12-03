@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HttpError } from '../../src/utils/httpError.js'
-import { parseGoalInput, todayInAppZone } from '../../src/utils/goalValidation.js'
+import { parseGoalInput, parseGoalUpdate, todayInAppZone } from '../../src/utils/goalValidation.js'
 
 // Stała data "teraz", żeby testy terminu nie zależały od dnia uruchomienia
 const NOW = new Date('2026-11-29T12:00:00Z')
@@ -130,5 +130,50 @@ describe('parseGoalInput (US02)', () => {
 
     expect(result).not.toHaveProperty('userId')
     expect(result).not.toHaveProperty('status')
+  })
+})
+
+function updateErrors(body: unknown) {
+  try {
+    parseGoalUpdate(body, NOW)
+  } catch (error) {
+    expect(error).toBeInstanceOf(HttpError)
+    expect((error as HttpError).status).toBe(400)
+    return (error as HttpError).fields
+  }
+  throw new Error('parseGoalUpdate nie rzucił błędu')
+}
+
+describe('parseGoalUpdate (US03, decyzja po terminie)', () => {
+  it('przedłużenie terminu', () => {
+    expect(parseGoalUpdate({ targetDate: '2027-01-15' }, NOW)).toEqual({
+      targetDate: new Date('2027-01-15T00:00:00.000Z'),
+    })
+  })
+
+  it('null usuwa termin', () => {
+    expect(parseGoalUpdate({ targetDate: null }, NOW)).toEqual({ targetDate: null })
+  })
+
+  it('zakończenie i archiwizacja', () => {
+    expect(parseGoalUpdate({ status: 'completed' }, NOW)).toEqual({ status: 'completed' })
+    expect(parseGoalUpdate({ status: 'archived' }, NOW)).toEqual({ status: 'archived' })
+  })
+
+  it('pusta zmiana daje błąd', () => {
+    expect(updateErrors({})).toEqual({ status: 'Wybierz, co zrobić z celem' })
+  })
+
+  it('status spoza listy daje błąd', () => {
+    expect(updateErrors({ status: 'active' })).toEqual({
+      status: 'Wybierz: zakończ albo zarchiwizuj',
+    })
+  })
+
+  it('termin ma reguły z US02', () => {
+    expect(updateErrors({ targetDate: '2026-01-01' })).toEqual({
+      targetDate: 'Termin nie może być w przeszłości',
+    })
+    expect(updateErrors({ targetDate: 'jutro' })).toEqual({ targetDate: 'Podaj poprawną datę' })
   })
 })

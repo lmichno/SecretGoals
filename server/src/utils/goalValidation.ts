@@ -1,5 +1,5 @@
+import { parseDay, todayInAppZone } from '../domain/days.js'
 import {
-  APP_TIME_ZONE,
   DEFAULT_GOAL_CATEGORY,
   DEFAULT_GOAL_TYPE,
   GOAL_AMOUNT_MAX,
@@ -15,24 +15,8 @@ import {
 import type { CreateGoalInput } from '../services/goalsService.js'
 import { HttpError } from './httpError.js'
 
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
-
-/** Dzisiejsza data w strefie aplikacji jako "YYYY-MM-DD" */
-export function todayInAppZone(now: Date = new Date()): string {
-  // Format en-CA daje akurat YYYY-MM-DD
-  return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE }).format(now)
-}
-
-/** "YYYY-MM-DD" na północ UTC tego dnia albo null, gdy dzień nie istnieje (np. 2026-02-30) */
-function parseDay(value: string): Date | null {
-  const match = DATE_PATTERN.exec(value)
-  if (!match) return null
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  const date = new Date(Date.UTC(year, month - 1, day))
-  const sameDay =
-    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-  return sameDay ? date : null
-}
+// Funkcje dni są w domain/days.ts; eksport zostaje, bo korzystają z niego testy i inne moduły
+export { todayInAppZone }
 
 function parseTargetValue(type: GoalType, value: unknown): number | null | string {
   // Seria dzienna nie ma wartości docelowej. Starą wartość z formularza (po zmianie typu) pomijamy.
@@ -55,6 +39,23 @@ function parseTargetValue(type: GoalType, value: unknown): number | null | strin
     return `Podaj liczbę od ${GOAL_WEEKLY_MIN} do ${GOAL_WEEKLY_MAX}`
   }
   return value
+}
+
+/**
+ * Termin celu (US02): "YYYY-MM-DD" od dziś (czas polski) do 5 lat naprzód. Pusty = brak terminu.
+ * Zwraca datę (północ UTC), null albo komunikat błędu.
+ */
+export function parseTargetDate(value: unknown, now: Date): Date | null | string {
+  if (value === undefined || value === null || value === '') return null
+  const parsed = typeof value === 'string' ? parseDay(value) : null
+  const today = todayInAppZone(now)
+  const maxDay = `${Number(today.slice(0, 4)) + GOAL_TARGET_DATE_MAX_YEARS}${today.slice(4)}`
+  if (!parsed) return 'Podaj poprawną datę'
+  if ((value as string) < today) return 'Termin nie może być w przeszłości'
+  if ((value as string) > maxDay) {
+    return `Termin może być najpóźniej za ${GOAL_TARGET_DATE_MAX_YEARS} lat`
+  }
+  return parsed
 }
 
 /**
@@ -96,19 +97,10 @@ export function parseGoalInput(body: unknown, now: Date = new Date()): CreateGoa
   }
 
   let targetDate: Date | null = null
-  if (data.targetDate !== undefined && data.targetDate !== null && data.targetDate !== '') {
-    const parsed = typeof data.targetDate === 'string' ? parseDay(data.targetDate) : null
-    const today = todayInAppZone(now)
-    const maxDay = `${Number(today.slice(0, 4)) + GOAL_TARGET_DATE_MAX_YEARS}${today.slice(4)}`
-    if (!parsed) {
-      fields.targetDate = 'Podaj poprawną datę'
-    } else if ((data.targetDate as string) < today) {
-      fields.targetDate = 'Termin nie może być w przeszłości'
-    } else if ((data.targetDate as string) > maxDay) {
-      fields.targetDate = `Termin może być najpóźniej za ${GOAL_TARGET_DATE_MAX_YEARS} lat`
-    } else {
-      targetDate = parsed
-    }
+  if (data.targetDate !== undefined) {
+    const parsed = parseTargetDate(data.targetDate, now)
+    if (typeof parsed === 'string') fields.targetDate = parsed
+    else targetDate = parsed
   }
 
   let isPublic = true
@@ -131,4 +123,36 @@ export function parseGoalInput(body: unknown, now: Date = new Date()): CreateGoa
     targetDate,
     isPublic,
   }
+}
+
+export interface UpdateGoalInput {
+  targetDate?: Date | null
+  status?: 'completed' | 'archived'
+}
+
+/** Decyzja po terminie (US03): nowy termin albo zakończenie / archiwizacja celu */
+export function parseGoalUpdate(body: unknown, now: Date = new Date()): UpdateGoalInput {
+  const data = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
+  const fields: Record<string, string> = {}
+  const input: UpdateGoalInput = {}
+
+  if ('targetDate' in data) {
+    const parsed = parseTargetDate(data.targetDate, now)
+    if (typeof parsed === 'string') fields.targetDate = parsed
+    else input.targetDate = parsed
+  }
+
+  if (data.status !== undefined) {
+    if (data.status === 'completed' || data.status === 'archived') input.status = data.status
+    else fields.status = 'Wybierz: zakończ albo zarchiwizuj'
+  }
+
+  if (!('targetDate' in data) && data.status === undefined) {
+    fields.status = 'Wybierz, co zrobić z celem'
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new HttpError(400, 'Popraw zaznaczone pola', fields)
+  }
+  return input
 }

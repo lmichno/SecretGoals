@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express'
 import { getAuthUserId } from '../middleware/requireAuth.js'
 import * as goalsService from '../services/goalsService.js'
-import { parseGoalInput } from '../utils/goalValidation.js'
+import { parseGoalInput, parseGoalUpdate } from '../utils/goalValidation.js'
 import { HttpError } from '../utils/httpError.js'
 
 /** GET /api/goals: cele zalogowanego użytkownika (bez zarchiwizowanych) */
@@ -22,4 +22,11 @@ export async function createGoal(req: Request, res: Response) {
   const input = parseGoalInput(req.body)
   const goal = await goalsService.createGoal(getAuthUserId(req), input)
   res.status(201).json(goal)
+}
+
+/** PATCH /api/goals/:id (US03): nowy termin, ręczne zakończenie albo archiwizacja */
+export async function updateGoal(req: Request, res: Response) {
+  const input = parseGoalUpdate(req.body)
+  const goal = await goalsService.updateGoal(getAuthUserId(req), String(req.params.id), input)
+  res.json(goal)
 }

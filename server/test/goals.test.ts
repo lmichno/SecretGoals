@@ -267,3 +267,140 @@ describe('GET /api/goals/:id', () => {
     expect(foreign.body).toEqual({ error: 'Nie znaleziono celu' })
   })
 })
+
+describe('statystyki celu (US03)', () => {
+  it('nowy cel serii ma puste statystyki i pierwszy próg 7 dni', async () => {
+    const { agent } = await loggedInAgent()
+
+    const res = await agent.post('/api/goals').send({ title: 'Zero nikotyny' })
+
+    expect(res.status).toBe(201)
+    expect(res.body.stats).toEqual({
+      currentStreak: 0,
+      longestStreak: 0,
+      total: null,
+      percent: null,
+      thisWeekCount: null,
+      doneToday: false,
+      daysToFill: [],
+      nextMilestone: { key: 'streak_7', at: 7 },
+      deadlinePassed: false,
+      supporters: 0,
+    })
+  })
+
+  it('lista i pojedynczy cel mają statystyki liczone z wpisów', async () => {
+    const { agent } = await loggedInAgent()
+    const created = await agent.post('/api/goals').send({ title: 'Zero nikotyny' })
+    await agent
+      .post('/api/goals')
+      .send({ title: 'Oszczędzanie', type: 'amount', targetValue: 1000 })
+    await prisma.progressEntry.create({
+      data: {
+        goalId: created.body.id,
+        day: new Date(`${todayInAppZone()}T00:00:00.000Z`),
+        kind: 'done',
+      },
+    })
+
+    const list = await agent.get('/api/goals')
+    const one = await agent.get(`/api/goals/${created.body.id}`)
+
+    expect(list.body).toHaveLength(2)
+    for (const goal of list.body) expect(goal).toHaveProperty('stats')
+    expect(one.body.stats).toMatchObject({ currentStreak: 1, doneToday: true })
+    const amountGoal = list.body.find((g: { type: string }) => g.type === 'amount')
+    expect(amountGoal.stats).toMatchObject({ total: 0, percent: 0 })
+  })
+
+  it('kibice to różne osoby wspierające posty celu', async () => {
+    const { agent } = await loggedInAgent()
+    const { userId: friendId } = await loggedInAgent('kibic@secretgoals.pl')
+    const created = await agent.post('/api/goals').send({ title: 'Zero nikotyny' })
+    const post = await prisma.post.findFirstOrThrow({ where: { goalId: created.body.id } })
+    await prisma.support.create({ data: { postId: post.id, userId: friendId } })
+
+    const one = await agent.get(`/api/goals/${created.body.id}`)
+
+    expect(one.body.stats.supporters).toBe(1)
+  })
+})
+
+async function goalWithPastDeadline() {
+  const { agent } = await loggedInAgent()
+  const res = await agent
+    .post('/api/goals')
+    .send({ title: 'Spłacić kartę', type: 'amount', targetValue: 8000 })
+  await prisma.goal.update({
+    where: { id: res.body.id },
+    data: { targetDate: new Date('2026-01-01T00:00:00.000Z') },
+  })
+  return { agent, goalId: res.body.id as string }
+}
+
+describe('PATCH /api/goals/:id (US03, decyzja po terminie)', () => {
+  it('minięty termin jest widoczny w statystykach i można go przedłużyć', async () => {
+    const { agent, goalId } = await goalWithPastDeadline()
+    expect((await agent.get(`/api/goals/${goalId}`)).body.stats.deadlinePassed).toBe(true)
+    const newDate = addYears(todayInAppZone(), 1)
+
+    const res = await agent.patch(`/api/goals/${goalId}`).send({ targetDate: newDate })
+
+    expect(res.status).toBe(200)
+    expect(res.body.targetDate).toBe(`${newDate}T00:00:00.000Z`)
+    expect(res.body.stats.deadlinePassed).toBe(false)
+  })
+
+  it('ręczne zakończenie nie tworzy posta ani nie ustawia ukończenia automatycznego', async () => {
+    const { agent, goalId } = await goalWithPastDeadline()
+    const postsBefore = await prisma.post.count()
+
+    const res = await agent.patch(`/api/goals/${goalId}`).send({ status: 'completed' })
+
+    expect(res.status).toBe(200)
+    expect(res.body.status).toBe('completed')
+    expect(await prisma.post.count()).toBe(postsBefore)
+    const goal = await prisma.goal.findUniqueOrThrow({ where: { id: goalId } })
+    expect(goal.completedReason).toBe('manual')
+  })
+
+  it('zarchiwizowany cel znika z listy i nie da się go już zmienić', async () => {
+    const { agent, goalId } = await goalWithPastDeadline()
+
+    const res = await agent.patch(`/api/goals/${goalId}`).send({ status: 'archived' })
+
+    expect(res.status).toBe(200)
+    expect((await agent.get('/api/goals')).body).toEqual([])
+    const again = await agent.patch(`/api/goals/${goalId}`).send({ status: 'completed' })
+    expect(again.status).toBe(409)
+    expect(again.body).toEqual({ error: 'Ten cel jest zarchiwizowany' })
+  })
+
+  it('ukończony cel można zarchiwizować, ale nie przedłużyć', async () => {
+    const { agent, goalId } = await goalWithPastDeadline()
+    await agent.patch(`/api/goals/${goalId}`).send({ status: 'completed' })
+
+    const extend = await agent
+      .patch(`/api/goals/${goalId}`)
+      .send({ targetDate: addYears(todayInAppZone(), 1) })
+    const archive = await agent.patch(`/api/goals/${goalId}`).send({ status: 'archived' })
+
+    expect(extend.status).toBe(409)
+    expect(extend.body).toEqual({ error: 'Ten cel jest już zakończony' })
+    expect(archive.status).toBe(200)
+  })
+
+  it('cudzy cel daje 404, błędne pola 400', async () => {
+    const { goalId } = await goalWithPastDeadline()
+    const { agent: stranger } = await loggedInAgent('obcy@secretgoals.pl')
+    const { agent } = await loggedInAgent('trzeci@secretgoals.pl')
+    const own = await agent.post('/api/goals').send({ title: 'X' })
+
+    expect((await stranger.patch(`/api/goals/${goalId}`).send({ status: 'archived' })).status).toBe(
+      404
+    )
+    const bad = await agent.patch(`/api/goals/${own.body.id}`).send({})
+    expect(bad.status).toBe(400)
+    expect(bad.body.fields).toEqual({ status: 'Wybierz, co zrobić z celem' })
+  })
+})

@@ -577,7 +577,7 @@ export function AddGoalForm({
                   <span id="sg-gvis-public-title">Publiczny</span>
                 </span>
                 <span id="sg-gvis-public-desc" className="text-small leading-snug text-muted">
-                  Cel stanie się postem w Społeczności. Inni zobaczą tylko Twój alias.
+                  Inni zobaczą Twój alias i postęp. Notatki tylko, jeśli zechcesz.
                 </span>
               </span>
             </label>
