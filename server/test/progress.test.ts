@@ -400,3 +400,67 @@ describe('GET /api/goals/:id/progress (US03)', () => {
     expect(res.status).toBe(404)
   })
 })
+
+describe('poprawki po przeglądzie (US03)', () => {
+  it('usunięcie i ponowne uzupełnienie dnia w serii nie daje drugiego posta tego samego progu', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent)
+    await backdateGoal(goalId)
+    await seedDone(goalId, -6, -2)
+    const yesterday = await agent.post(`/api/goals/${goalId}/progress`).send({ day: day(-1) })
+    expect(yesterday.body.events).toEqual([])
+    const todaySave = await agent.post(`/api/goals/${goalId}/progress`).send({})
+    expect(todaySave.body.events.map((e: { key: string }) => e.key)).toEqual(['streak_7'])
+
+    await agent.delete(`/api/goals/${goalId}/progress/${yesterday.body.entry.id}`)
+    const again = await agent.post(`/api/goals/${goalId}/progress`).send({ day: day(-1) })
+
+    expect(again.body.events).toEqual([])
+    expect(await prisma.post.count({ where: { milestone: 'streak_7' } })).toBe(1)
+  })
+
+  it('usunięcie wcześniejszej wpłaty zostawia posty progów, które nadal są osiągnięte', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent, { type: 'amount', targetValue: 100 })
+    const first = await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 50 })
+    await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 200 })
+
+    const res = await agent.delete(`/api/goals/${goalId}/progress/${first.body.entry.id}`)
+
+    expect(res.body.goal.status).toBe('completed')
+    const posts = await prisma.post.findMany({ where: { type: 'milestone' } })
+    expect(posts).toHaveLength(4)
+    expect(posts.map((p) => p.milestone)).toEqual(
+      expect.arrayContaining(['amount_25', 'amount_50', 'amount_75', 'completed'])
+    )
+    for (const post of posts) expect(post.progressEntryId).not.toBe(first.body.entry.id)
+  })
+
+  it('przepięty post progu traci notatkę usuniętego wpisu', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent, { type: 'amount', targetValue: 100 })
+    const first = await agent
+      .post(`/api/goals/${goalId}/progress`)
+      .send({ amount: 30, note: 'Pierwsza rata!', shareNote: true })
+    await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 30 })
+
+    await agent.delete(`/api/goals/${goalId}/progress/${first.body.entry.id}`)
+
+    const post = await prisma.post.findFirstOrThrow({ where: { milestone: 'amount_25' } })
+    expect(post.content).toBeNull()
+  })
+
+  it('usunięcie wpłaty, po którym próg nie jest już osiągnięty, usuwa jego post', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent, { type: 'amount', targetValue: 100 })
+    await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 30 })
+    const second = await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 30 })
+
+    await agent.delete(`/api/goals/${goalId}/progress/${second.body.entry.id}`)
+
+    const keys = (await prisma.post.findMany({ where: { type: 'milestone' } })).map(
+      (p) => p.milestone
+    )
+    expect(keys).toEqual(['amount_25'])
+  })
+})

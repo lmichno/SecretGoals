@@ -131,7 +131,7 @@ export function currentWeekStreak(goal: StatsGoal, entries: StatsEntry[], today:
   return streak
 }
 
-function longestWeekRun(goal: StatsGoal, entries: StatsEntry[]): number {
+export function longestWeekRun(goal: StatsGoal, entries: StatsEntry[]): number {
   const target = goal.targetValue ?? 1
   const weeks = new Set([...sessionsByWeek(entries)].filter(([, n]) => n >= target).map(([w]) => w))
   return longestRun(
@@ -264,4 +264,33 @@ export function newMilestones(
   const w0 = currentWeekStreak(goal, before, today)
   const w1 = currentWeekStreak(goal, [...before, added], today)
   return WEEK_MILESTONES.filter((t) => w0 < t && t <= w1).map((t): MilestoneKey => `weeks_${t}`)
+}
+
+/** Pierwszy i ostatni dzień ciągu kolejnych dni "done", który zawiera `day` (wpisy już z nim) */
+export function doneRunBounds(entries: StatsEntry[], day: Day): { start: Day; end: Day } {
+  const doneDays = new Set(entries.filter((e) => e.kind === 'done').map((e) => e.day))
+  let start = day
+  while (doneDays.has(addDays(start, -1))) start = addDays(start, -1)
+  let end = day
+  while (doneDays.has(addDays(end, 1))) end = addDays(end, 1)
+  return { start, end }
+}
+
+/**
+ * Czy próg jest nadal osiągnięty przy podanych wpisach. Służy przy usuwaniu wpisu: post progu,
+ * który nadal jest prawdziwy, przepinamy na inny wpis zamiast usuwać go kaskadowo.
+ * Seria dzienna: false (próg należy do ciągu, który usunięcie przerywa).
+ */
+export function milestoneStillReached(
+  goal: StatsGoal,
+  entries: StatsEntry[],
+  key: MilestoneKey
+): boolean {
+  const target = toGrosze(goal.targetValue ?? 0)
+  if (key === 'completed') return sumGrosze(entries) >= target
+  const [kind, raw] = key.split('_')
+  const threshold = Number(raw)
+  if (kind === 'amount') return sumGrosze(entries) * 100 >= threshold * target
+  if (kind === 'weeks') return longestWeekRun(goal, entries) >= threshold
+  return false
 }

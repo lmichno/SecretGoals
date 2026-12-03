@@ -1,7 +1,7 @@
 import type { Prisma } from '../generated/prisma/client.js'
-import { dateToDay, todayInAppZone, type Day } from '../domain/days.js'
+import { dateToDay, dayToDate, todayInAppZone, type Day } from '../domain/days.js'
 import type { GoalType } from '../domain/goalRules.js'
-import { newMilestones } from '../domain/goalStats.js'
+import { doneRunBounds, milestoneStillReached, newMilestones } from '../domain/goalStats.js'
 import { HISTORY_PAGE_SIZE, type EntryKind, type MilestoneKey } from '../domain/progressRules.js'
 import prisma from '../prisma.js'
 import { HttpError } from '../utils/httpError.js'
@@ -107,6 +107,20 @@ export async function addProgress(
         const exists = await tx.post.count({ where: { goalId, type: 'milestone', milestone: key } })
         if (exists > 0) continue
       }
+      if (goal.isPublic && !oncePerGoal(key)) {
+        // Seria: raz na ciąg dni. Post tego progu w tym samym ciągu (np. po usunięciu i ponownym
+        // uzupełnieniu dnia) znaczy, że próg już wpadł.
+        const run = doneRunBounds([...beforeEntries, { day, kind: input.kind, value: 1 }], day)
+        const exists = await tx.post.count({
+          where: {
+            goalId,
+            type: 'milestone',
+            milestone: key,
+            progressEntry: { day: { gte: dayToDate(run.start), lte: dayToDate(run.end) } },
+          },
+        })
+        if (exists > 0) continue
+      }
       reached.push(key)
     }
 
@@ -176,6 +190,38 @@ export async function deleteProgress(
     const entry = await tx.progressEntry.findFirst({ where: { id: entryId, goalId } })
     if (!entry) throw new HttpError(404, 'Nie znaleziono wpisu')
     if (goal.status === 'archived') throw new HttpError(409, 'Ten cel jest zarchiwizowany')
+
+    // Posty progów, które po usunięciu wpisu nadal są prawdziwe (np. 25% po cofnięciu starszej
+    // wpłaty), przepinamy na najnowszy pozostały wpis, żeby nie zniknęły kaskadowo.
+    const linked = await tx.post.findMany({
+      where: { progressEntryId: entryId, type: 'milestone' },
+      select: { id: true, milestone: true, content: true },
+    })
+    if (linked.length > 0) {
+      const remaining = await tx.progressEntry.findMany({
+        where: { goalId, id: { not: entryId } },
+        orderBy: [{ day: 'desc' }, { createdAt: 'desc' }],
+        select: { id: true, day: true, kind: true, value: true },
+      })
+      const rules = { ...goal, type: goal.type as GoalType, status: 'active' as const }
+      const statsEntries = remaining.map((e) => ({
+        day: dateToDay(e.day),
+        kind: e.kind as EntryKind,
+        value: e.value,
+      }))
+      const newest = remaining[0]
+      for (const post of linked) {
+        const key = post.milestone as MilestoneKey
+        if (newest && milestoneStillReached(rules, statsEntries, key)) {
+          // Notatka usuwanego wpisu nie zostaje w Społeczności; tekst "Pochwal się" zostaje
+          const dropNote = entry.isShared && post.content === entry.note
+          await tx.post.update({
+            where: { id: post.id },
+            data: { progressEntryId: newest.id, ...(dropNote ? { content: null } : {}) },
+          })
+        }
+      }
+    }
 
     await tx.progressEntry.delete({ where: { id: entryId } })
 
