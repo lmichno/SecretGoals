@@ -1,6 +1,6 @@
 # API celów (`/api/goals`)
 
-Kontrakt endpointów celów dla frontendu (US02). Ogólne zasady API, format błędów i kody odpowiedzi
+Kontrakt endpointów celów dla frontendu (US02, statystyki i decyzja po terminie z US03). Ogólne zasady API, format błędów i kody odpowiedzi
 opisuje ADR-006 w [`docs/ADR.md`](../ADR.md). Przykładowe żądania do uruchomienia w edytorze są w
 [`server/requests/goals.http`](../../server/requests/goals.http).
 
@@ -13,6 +13,9 @@ przechodzi do ekranu logowania.
 | `POST /api/goals`    | Tworzy cel. Cel publiczny dostaje też wpis „Nowy cel” w feedzie | `201`, `400`, `401`, `409`        |
 | `GET /api/goals`     | Lista moich celów, najnowsze pierwsze, bez zarchiwizowanych     | `200`, `401`                      |
 | `GET /api/goals/:id` | Jeden mój cel                                                   | `200`, `401`, `404` (także cudzy) |
+| `PATCH /api/goals/:id` | Nowy termin, ręczne zakończenie albo archiwizacja (US03)      | `200`, `400`, `401`, `404`, `409` |
+
+Postęp celu (zapis, cofanie, historia) opisuje [`progress.md`](progress.md).
 
 ## Obiekt celu
 
@@ -29,12 +32,44 @@ Ten sam kształt zwracają wszystkie trzy endpointy. Odpowiedź nigdy nie zawier
   "targetDate": "2027-03-01T00:00:00.000Z",
   "isPublic": true,
   "status": "active",
-  "createdAt": "2026-11-08T13:40:00.000Z"
+  "createdAt": "2026-11-08T13:40:00.000Z",
+  "stats": {
+    "currentStreak": 5,
+    "longestStreak": 5,
+    "total": null,
+    "percent": null,
+    "thisWeekCount": 1,
+    "doneToday": false,
+    "daysToFill": [],
+    "nextMilestone": { "key": "weeks_12", "at": 12 },
+    "deadlinePassed": false,
+    "supporters": 0
+  }
 }
 ```
 
 `targetDate` to sam dzień zapisany jako północ UTC. Do wyświetlenia wystarczy pierwsze 10 znaków
 (`"2027-03-01"`). `description`, `targetValue` i `targetDate` mogą być `null`.
+
+### Statystyki (`stats`, US03)
+
+Serwer liczy je z historii wpisów (ADR-019), więc każdy ekran pokazuje te same liczby. Pola, które
+nie dotyczą typu celu, są `null`.
+
+| Pole             | Znaczenie                                                                                                   |
+| :--------------- | :---------------------------------------------------------------------------------------------------------- |
+| `currentStreak`  | seria dzienna: dni z rzędu; licznik tygodniowy: tygodnie z rzędu z celem; kwota: `null`                     |
+| `longestStreak`  | najdłuższa seria w historii (zostaje po potknięciu)                                                         |
+| `total`          | cel kwotowy: suma wpłat w zł                                                                                |
+| `percent`        | cel kwotowy: procent (zaokrąglony w dół, może przekroczyć 100)                                              |
+| `thisWeekCount`  | licznik tygodniowy: treningi od poniedziałku                                                                |
+| `doneToday`      | jest już wpis z dzisiejszym dniem (blokuje „Zaliczone na dziś”)                                             |
+| `daysToFill`     | seria dzienna: dni z ostatnich dwóch bez wpisu, do uzupełnienia (pytanie „Wczoraj nie zaznaczyłeś…”)         |
+| `nextMilestone`  | najbliższy próg: `key` jak w zdarzeniach (`progress.md`), `at` w dniach / zł / tygodniach; `null` = brak    |
+| `deadlinePassed` | aktywny cel po terminie, nieosiągnięty: UI pyta „przedłużyć, zakończyć czy zarchiwizować?”                  |
+| `supporters`     | liczba różnych osób, które wsparły posty celu („14 osób Ci kibicuje”)                                       |
+
+Status `completed` ma cel kwotowy po dojściu do 100% (sam) albo cel zakończony ręcznie.
 
 ## `POST /api/goals`
 
@@ -103,6 +138,23 @@ Zwraca tablicę obiektów celu zalogowanego użytkownika: najnowsze pierwsze, be
 
 Zwraca jeden obiekt celu. Gdy cel nie istnieje albo należy do kogoś innego, odpowiedź to
 `404 { "error": "Nie znaleziono celu" }` (nie zdradzamy, że cudzy cel istnieje).
+
+## `PATCH /api/goals/:id`
+
+Decyzja po terminie (US03). Treść żądania (JSON), co najmniej jedno pole:
+
+| Pole         | Reguła                                                                                         |
+| :----------- | :--------------------------------------------------------------------------------------------- |
+| `targetDate` | jak przy tworzeniu celu; `null` usuwa termin. Tylko cel aktywny                                |
+| `status`     | `completed` (ręczne zakończenie, tylko cel aktywny) albo `archived` (cel aktywny lub ukończony) |
+
+`200` zwraca cel ze statystykami. Ręczne zakończenie nie tworzy posta w Społeczności i nie daje
+konfetti, bo cel mógł nie dojść do 100%. Zarchiwizowany cel znika z `GET /api/goals`.
+
+Błędy: `400` z `fields` („Wybierz, co zrobić z celem” przy pustej treści, „Wybierz: zakończ albo
+zarchiwizuj”, komunikaty terminu jak wyżej), `409 { "error": "Ten cel jest zarchiwizowany" }`,
+`409 { "error": "Ten cel jest już zakończony" }` (zmiana terminu lub zakończenie celu, który nie
+jest aktywny).
 
 ## Walidacja w kliencie
 

@@ -112,8 +112,8 @@ kolejnych historii (każda zmiana przez nową migrację, ADR-010).
 | `User`          | US01       | używana: rejestracja, logowanie, `/api/auth/me`           |
 | `AuthAccount`   | US01       | tylko w schemacie (czeka na ADR-016)                      |
 | `Goal`          | US02, US05 | częściowo: `GET` i `POST /api/goals` (bez typu i kategorii) |
-| `ProgressEntry` | US03       | tylko w schemacie                                         |
-| `Post`          | US04, US05 | tylko w schemacie                                         |
+| `ProgressEntry` | US03       | używana: zapis, cofanie i historia postępu (3.12.2026)    |
+| `Post`          | US04, US05 | częściowo: posty `goal` (US02), `milestone` i `progress` (US03) |
 | `Comment`       | US04       | tylko w schemacie                                         |
 | `Support`       | US05       | tylko w schemacie                                         |
 
@@ -164,6 +164,7 @@ erDiagram
         DATETIME targetDate "NULL; termin realizacji"
         BOOLEAN isPublic "domyślnie true"
         TEXT status "active, completed, archived"
+        TEXT completedReason "NULL; target (100%) albo manual"
         DATETIME createdAt
         DATETIME updatedAt
     }
@@ -171,7 +172,9 @@ erDiagram
     ProgressEntry {
         TEXT id PK
         TEXT goalId FK
-        REAL value "domyślnie 1"
+        DATETIME day "dzień wpisu (czas polski), do 2 dni wstecz"
+        TEXT kind "done, slip, deposit, session"
+        REAL value "domyślnie 1; kwota wpłaty w zł"
         TEXT note "NULL; komentarz do postępu"
         BOOLEAN isShared "true tworzy Post typu progress"
         DATETIME createdAt
@@ -183,7 +186,8 @@ erDiagram
         TEXT type "goal, progress, milestone, guide"
         TEXT goalId FK "NULL"
         TEXT progressEntryId FK "NULL"
-        TEXT content "NULL; treść poradnika"
+        TEXT milestone "NULL; próg, np. streak_21 (ADR-019)"
+        TEXT content "NULL; poradnik, notatka albo tekst Pochwal się"
         DATETIME createdAt
     }
 
@@ -228,8 +232,8 @@ opcjonalne pola są wypełnione:
 | `type`      | `goalId` | `progressEntryId` | `content` | Kto tworzy                                          |
 | :---------- | :------: | :---------------: | :-------: | :-------------------------------------------------- |
 | `goal`      |    ✓     |         –         |     –     | serwis, przy zapisie publicznego celu               |
-| `progress`  |    –     |         ✓         |     –     | serwis, przy wpisie postępu z `isShared = true`     |
-| `milestone` |    ✓     |         –         |     –     | serwis, gdy cel osiągnie kamień milowy              |
+| `progress`  |    ✓     |         ✓         |     ✓     | serwis, przy notatce pokazanej kibicom (ADR-019)   |
+| `milestone` |    ✓     |         ✓         |  opcja   | serwis, gdy cel publiczny osiągnie próg (ADR-019)   |
 | `guide`     |    –     |         –         |     ✓     | konto zespołu (`User.role = 'team'`)                |
 
 Baza nie wymusza tych kombinacji (wszystkie trzy pola są opcjonalne), sprawdza je walidacja w

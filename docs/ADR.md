@@ -38,6 +38,7 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-016 | Logowanie przez Google i Facebook (OAuth 2.0)                     | Zaakceptowana | Nie       | Procesu, Dane     |
 | ADR-017 | TypeScript na frontendzie i backendzie                            | Zaakceptowana | Tak       | Deweloperski      |
 | ADR-018 | Testy API: Vitest + Supertest na osobnej bazie                    | Zaakceptowana | Tak       | Deweloperski      |
+| ADR-019 | Reguły postępu, serii i kamieni milowych (US03)                   | Zaakceptowana | Tak       | Logiczny, Procesu |
 
 Wymagania, z których wynikają decyzje (widok „+1”, czyli przypadki użycia), są w
 [`docs/user-stories_and_use-case/user_stories.md`](user-stories_and_use-case/user_stories.md)
@@ -498,9 +499,9 @@ Model danych opiera się na encjach (szczegóły pól pokaże diagram ERD):
 | :-------------- | :------------------------------------------------------------------------------------------------------------ | :--------- |
 | `User`          | `id`, `email` (unikalny, opcjonalny), `passwordHash` (opcjonalny), `alias` (unikalny), `role`, `createdAt`    | US01       |
 | `AuthAccount`   | `userId`, `provider` (`google` / `facebook`), `providerUserId` (unikalna para z `provider`)                   | US01       |
-| `Goal`          | `id`, `userId`, `title`, `description`, `type`, `category`, `targetValue`, `targetDate`, `isPublic`, `status` | US02, US05 |
-| `ProgressEntry` | `id`, `goalId`, `value`, `note` (komentarz do postępu), `isShared`, `createdAt`                               | US03       |
-| `Post`          | `id`, `authorId`, `type`, `goalId?`, `progressEntryId?`, `content?`, `createdAt`                              | US04, US05 |
+| `Goal`          | `id`, `userId`, `title`, `description`, `type`, `category`, `targetValue`, `targetDate`, `isPublic`, `status`, `completedReason` | US02, US03, US05 |
+| `ProgressEntry` | `id`, `goalId`, `day`, `kind`, `value`, `note` (komentarz do postępu), `isShared`, `createdAt`                | US03       |
+| `Post`          | `id`, `authorId`, `type`, `goalId?`, `progressEntryId?`, `milestone?`, `content?`, `createdAt`                | US03, US04, US05 |
 | `Comment`       | `id`, `postId`, `authorId`, `content`, `createdAt`                                                            | US04       |
 | `Support`       | `postId`, `userId` (unikalna para), `createdAt`                                                               | US05       |
 
@@ -510,8 +511,8 @@ który mówi, czym jest wpis:
 | `type`      | Kiedy powstaje                                                   | Powiązanie        |
 | :---------- | :--------------------------------------------------------------- | :---------------- |
 | `goal`      | Automatycznie przy utworzeniu publicznego celu („cel jako post”) | `goalId`          |
-| `progress`  | Automatycznie przy wpisie postępu z `isShared = true` (meldunek) | `progressEntryId` |
-| `milestone` | Automatycznie, gdy cel osiągnie kamień milowy (np. 30 dni serii) | `goalId`          |
+| `progress`  | Przy wpisie z notatką pokazaną kibicom w celu publicznym (meldunek, ADR-019) | `progressEntryId` |
+| `milestone` | Automatycznie, gdy cel publiczny osiągnie próg z ADR-019 (np. 21 dni serii) | `goalId`, `progressEntryId` wpisu, który go wywołał, `milestone` |
 | `guide`     | Poradnik dodany przez konto zespołu (`User.role = 'team'`)       | `content`         |
 
 Zasady modelu:
@@ -857,6 +858,70 @@ po każdej zmianie zajmuje dużo czasu i łatwo coś pominąć.
 - (−) Dochodzą zależności deweloperskie (`vitest`, `supertest`) i trzeba pisać testy do nowych
   endpointów.
 - (−) Testy korzystają z jednej bazy, więc pliki testów działają po kolei, a nie równolegle.
+
+---
+
+## ADR-019: Reguły postępu, serii i kamieni milowych (US03)
+
+**Status:** Zaakceptowana · **Data:** 2026-12-03
+
+### Kontekst
+
+US03 to zapis postępu w trzech typach celu (seria dzienna, cel kwotowy, licznik tygodniowy) z
+opcjonalną notatką. Chcieliśmy, żeby korzystanie z tego było szybkie, wyrozumiałe i nagradzające:
+jedno kliknięcie na dzień, brak kary za jeden zapomniany wieczór, możliwość cofnięcia pomyłki,
+świętowanie sukcesu i widoczny postęp w Społeczności, bez naruszania anonimowości (ADR-007). Pełny
+opis z perspektywy użytkownika jest w `docs/superpowers/specs/2026-12-03-us03-postep-design.md`.
+
+### Decyzja
+
+- **Historia wpisów jest jedynym źródłem prawdy** (jak w ADR-011). Serię, sumę, licznik tygodnia,
+  procent, dni do uzupełnienia, następny próg i minięty termin liczą czyste funkcje w
+  `server/src/domain/goalStats.ts`, a serwer zwraca je w obiekcie celu (`stats`).
+- **Wpis pamięta dzień, którego dotyczy** (`ProgressEntry.day`, czas polski, północ UTC) i swój
+  rodzaj (`kind`: `done`, `slip`, `deposit`, `session`).
+- **Seria dzienna:** jeden wpis na dzień; „Potknięcie” zeruje serię. Zapomniany dzień można
+  uzupełnić do 2 dni wstecz; do tego czasu seria jest pokazywana jako trwająca (pusty dzień się nie
+  liczy). Dzień starszy bez wpisu kończy serię, a „najdłuższa seria” i historia zostają.
+- **Licznik tygodniowy:** tydzień pon–niedz, seria liczona w tygodniach z celem; bieżący tydzień
+  nie przerywa serii, dopóki trwa.
+- **Cel kwotowy:** sumy w groszach; po 100% cel sam przechodzi w `completed`
+  (`Goal.completedReason = target`). Usunięcie wpisu, po którym suma spada poniżej celu, otwiera go
+  ponownie. Cel zakończony ręcznie (`manual`, decyzja po terminie) nigdy nie otwiera się sam.
+- **Kamienie milowe:** seria 7, 21, 30, 60, 100 dni (tylko z ciągłych, potwierdzonych dni; raz na
+  serię), kwota 25, 50, 75% i 100% = `completed`, tygodnie 4 i 12 (raz na cel).
+- **Społeczność:** zgoda zapada raz, przy wyborze „Publiczny” w formularzu celu. Kamień milowy celu
+  publicznego tworzy post `milestone` automatycznie (bez tekstu użytkownika), a użytkownik może
+  dopisać do niego tekst („Pochwal się społeczności”). Notatka jest prywatna, dopóki użytkownik nie
+  wybierze „Pokaż notatkę kibicom”; wtedy staje się meldunkiem (`progress`) albo tekstem posta
+  kamienia milowego z tego samego wpisu. Zwykły zapis nie tworzy posta. Cel prywatny nie tworzy
+  żadnych postów.
+- **Cofnięcie:** posty wskazują wpis, który je wywołał (`progressEntryId`), więc usunięcie wpisu
+  usuwa je kaskadowo. Odpowiedź na zapis zawiera zdarzenia (`events`), z których frontend wie, kiedy
+  pokazać gratulacje i konfetti.
+- **Po terminie** nie oznaczamy celu jako porażki: `stats.deadlinePassed` sygnalizuje UI, że ma
+  zapytać o przedłużenie, zakończenie albo archiwizację (`PATCH /api/goals/:id`).
+
+### Rozważone alternatywy
+
+- **Liczniki serii i sumy w `Goal`:** szybsze odczyty, ale cofanie i uzupełnianie dni wymagałyby
+  poprawiania liczników, które łatwo rozjechałyby się z historią.
+- **Post w feedzie przy każdym kliknięciu (jak w aplikacjach treningowych):** więcej ruchu w
+  feedzie, ale zalewałby go wpisami bez treści.
+- **Automatyczne publikowanie notatek:** najmniej klikania, ale notatki to wolny tekst, w którym
+  łatwo o dane pozwalające kogoś rozpoznać, a cicha publikacja niszczy zaufanie do anonimowości.
+- **Seria przerywana każdym dniem bez kliknięcia:** prostsze liczenie, ale jeden zapomniany wieczór
+  kasowałby tygodnie pracy i zniechęcał do aplikacji.
+
+### Konsekwencje
+
+- (+) Cofanie i uzupełnianie dni działają bez naprawiania danych, a wszystkie ekrany pokazują te
+  same liczby.
+- (+) Reguły są czystymi funkcjami, więc pokrywają je szybkie testy jednostkowe.
+- (+) Feed dostaje treść (kamienie milowe) bez wysiłku użytkownika i bez ryzyka dla anonimowości.
+- (−) Statystyki liczymy przy każdym odczycie celu (akceptowalne w naszej skali, ADR-011).
+- (−) Serwis musi pilnować w transakcji reguł, których nie wymusza baza (jeden wpis na dzień, próg
+  raz na cel).
 
 ---
 

@@ -1,0 +1,52 @@
+# Ręczne żądania do API postępu (US03). Otwórz w VS Code z rozszerzeniem REST Client
+# (humao.rest-client). Serwer: npm run dev:server. Kontrakt: docs/api/progress.md
+# Najpierw zaloguj się kontem demo (requests/goals.http) i wybierz cel z GET /api/goals.
+
+@api = http://localhost:5000/api
+@goalId = WKLEJ-ID-CELU
+
+### Lista celów ze statystykami
+GET {{api}}/goals
+
+### US03 sc. 1: zaliczony dzisiejszy dzień (seria) albo trening (licznik)
+# @name saved
+POST {{api}}/goals/{{goalId}}/progress
+Content-Type: application/json
+
+{}
+
+### US03 sc. 2: wpis z notatką pokazaną kibicom
+POST {{api}}/goals/{{goalId}}/progress
+Content-Type: application/json
+
+{ "note": "Ciężko o 14:00, ale kawa bez papierosa zaliczona.", "shareNote": true }
+
+### Uzupełnienie wczorajszego dnia (wstaw datę z stats.daysToFill)
+POST {{api}}/goals/{{goalId}}/progress
+Content-Type: application/json
+
+{ "day": "2026-12-02" }
+
+### Wpłata w celu kwotowym
+POST {{api}}/goals/{{goalId}}/progress
+Content-Type: application/json
+
+{ "amount": 500 }
+
+### Cofnij ostatni zapis
+DELETE {{api}}/goals/{{goalId}}/progress/{{saved.response.body.entry.id}}
+
+### Historia celu
+GET {{api}}/goals/{{goalId}}/progress
+
+### Decyzja po terminie: przedłużenie
+PATCH {{api}}/goals/{{goalId}}
+Content-Type: application/json
+
+{ "targetDate": "2027-06-30" }
+
+### "Pochwal się społeczności" (postId z events zapisu)
+PATCH {{api}}/posts/WKLEJ-ID-POSTA
+Content-Type: application/json
+
+{ "content": "Tydzień bez papierosa!" }
