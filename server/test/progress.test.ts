@@ -117,7 +117,7 @@ describe('POST /api/goals/:id/progress (US03)', () => {
       agent.post(`/api/goals/${goalId}/progress`).send({}),
     ])
 
-    expect(results.map((r) => r.status).sort()).toEqual([201, 409])
+    expect(results.map((r) => r.status)).toEqual(expect.arrayContaining([201, 409]))
     expect(await prisma.progressEntry.count()).toBe(1)
   })
 
@@ -258,5 +258,145 @@ describe('POST /api/goals/:id/progress (US03)', () => {
   it('bez logowania daje 401', async () => {
     const res = await request(app).post('/api/goals/x/progress').send({})
     expect(res.status).toBe(401)
+  })
+})
+
+describe('DELETE /api/goals/:id/progress/:entryId (US03)', () => {
+  it('cofnięcie wpisu z kamieniem milowym usuwa wpis i post', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent)
+    await backdateGoal(goalId)
+    await seedDone(goalId, -6, -1)
+    const saved = await agent
+      .post(`/api/goals/${goalId}/progress`)
+      .send({ note: 'Tydzień!', shareNote: true })
+
+    const res = await agent.delete(`/api/goals/${goalId}/progress/${saved.body.entry.id}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.goal.stats).toMatchObject({ currentStreak: 6, doneToday: false })
+    expect(await prisma.post.count({ where: { type: { in: ['milestone', 'progress'] } } })).toBe(0)
+    expect(await prisma.progressEntry.count()).toBe(6)
+  })
+
+  it('cofnięcie wpłaty kończącej cel otwiera go ponownie i usuwa post ukończenia', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent, { type: 'amount', targetValue: 1000 })
+    await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 400 })
+    const last = await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 600 })
+    expect(last.body.goal.status).toBe('completed')
+
+    const res = await agent.delete(`/api/goals/${goalId}/progress/${last.body.entry.id}`)
+
+    expect(res.body.goal.status).toBe('active')
+    expect(res.body.goal.stats.percent).toBe(40)
+    expect(await prisma.post.count({ where: { milestone: 'completed' } })).toBe(0)
+    const goal = await prisma.goal.findUniqueOrThrow({ where: { id: goalId } })
+    expect(goal.completedReason).toBeNull()
+  })
+
+  it('usunięcie starszej wpłaty z celu ukończonego automatycznie też go otwiera', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent, { type: 'amount', targetValue: 1000 })
+    const first = await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 400 })
+    await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 600 })
+
+    const res = await agent.delete(`/api/goals/${goalId}/progress/${first.body.entry.id}`)
+
+    expect(res.body.goal.status).toBe('active')
+    expect(await prisma.post.count({ where: { milestone: 'completed' } })).toBe(0)
+  })
+
+  it('cel zakończony ręcznie po usunięciu wpisu zostaje zakończony', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent, { type: 'amount', targetValue: 1000 })
+    const saved = await agent.post(`/api/goals/${goalId}/progress`).send({ amount: 400 })
+    await prisma.goal.update({
+      where: { id: goalId },
+      data: { status: 'completed', completedReason: 'manual' },
+    })
+
+    const res = await agent.delete(`/api/goals/${goalId}/progress/${saved.body.entry.id}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.goal.status).toBe('completed')
+  })
+
+  it('wpisu celu zarchiwizowanego nie można usunąć', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent)
+    const saved = await agent.post(`/api/goals/${goalId}/progress`).send({})
+    await prisma.goal.update({ where: { id: goalId }, data: { status: 'archived' } })
+
+    const res = await agent.delete(`/api/goals/${goalId}/progress/${saved.body.entry.id}`)
+
+    expect(res.status).toBe(409)
+    expect(res.body).toEqual({ error: 'Ten cel jest zarchiwizowany' })
+  })
+
+  it('wpis innego celu pod ścieżką mojego celu daje 404', async () => {
+    const { agent } = await loggedInAgent()
+    const mine = await newGoal(agent)
+    const other = await newGoal(agent, { title: 'Czytanie' })
+    const saved = await agent.post(`/api/goals/${other}/progress`).send({})
+
+    const res = await agent.delete(`/api/goals/${mine}/progress/${saved.body.entry.id}`)
+
+    expect(res.status).toBe(404)
+    expect(res.body).toEqual({ error: 'Nie znaleziono wpisu' })
+    expect(await prisma.progressEntry.count()).toBe(1)
+  })
+
+  it('wpisu z cudzego celu nie można usunąć', async () => {
+    const { agent: owner } = await loggedInAgent()
+    const goalId = await newGoal(owner)
+    const saved = await owner.post(`/api/goals/${goalId}/progress`).send({})
+    const { agent: stranger } = await loggedInAgent('obcy@secretgoals.pl')
+
+    const res = await stranger.delete(`/api/goals/${goalId}/progress/${saved.body.entry.id}`)
+
+    expect(res.status).toBe(404)
+    expect(res.body).toEqual({ error: 'Nie znaleziono celu' })
+  })
+})
+
+describe('GET /api/goals/:id/progress (US03)', () => {
+  it('scenariusz 2: historia pokazuje wpisy z notatkami od najnowszych, stronami po 30', async () => {
+    const { agent } = await loggedInAgent()
+    const goalId = await newGoal(agent, { type: 'weekly_count', targetValue: 7 })
+    await backdateGoal(goalId)
+    for (let i = 0; i < 35; i++) {
+      await prisma.progressEntry.create({
+        data: {
+          goalId,
+          day: dayToDate(day(-34 + i)),
+          kind: 'session',
+          note: i === 34 ? 'Najnowszy trening' : null,
+        },
+      })
+    }
+
+    const first = await agent.get(`/api/goals/${goalId}/progress`)
+
+    expect(first.status).toBe(200)
+    expect(first.body.items).toHaveLength(30)
+    expect(first.body.items[0]).toMatchObject({ day: today(), note: 'Najnowszy trening' })
+    expect(first.body.nextCursor).toEqual(expect.any(String))
+
+    const second = await agent.get(`/api/goals/${goalId}/progress?cursor=${first.body.nextCursor}`)
+
+    expect(second.body.items).toHaveLength(5)
+    expect(second.body.items.at(-1).day).toBe(day(-34))
+    expect(second.body.nextCursor).toBeNull()
+  })
+
+  it('historia cudzego celu daje 404', async () => {
+    const { agent: owner } = await loggedInAgent()
+    const goalId = await newGoal(owner)
+    const { agent: stranger } = await loggedInAgent('obcy@secretgoals.pl')
+
+    const res = await stranger.get(`/api/goals/${goalId}/progress`)
+
+    expect(res.status).toBe(404)
   })
 })

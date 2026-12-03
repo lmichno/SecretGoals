@@ -2,7 +2,7 @@ import type { Prisma } from '../generated/prisma/client.js'
 import { dateToDay, todayInAppZone, type Day } from '../domain/days.js'
 import type { GoalType } from '../domain/goalRules.js'
 import { newMilestones } from '../domain/goalStats.js'
-import type { EntryKind, MilestoneKey } from '../domain/progressRules.js'
+import { HISTORY_PAGE_SIZE, type EntryKind, type MilestoneKey } from '../domain/progressRules.js'
 import prisma from '../prisma.js'
 import { HttpError } from '../utils/httpError.js'
 import { parseProgressInput } from '../utils/progressValidation.js'
@@ -155,4 +155,69 @@ export async function addProgress(
     return { entry: toEntryDto(entry), goal: withStats as GoalDto, events }
   })
   return result
+}
+
+/**
+ * Usuwa wpis mojego celu (Cofnij, "−", historia). Posty wywołane wpisem znikają kaskadowo.
+ * Cel kwotowy ukończony automatycznie wraca do aktywnych, gdy suma spadnie poniżej celu.
+ */
+export async function deleteProgress(
+  userId: string,
+  goalId: string,
+  entryId: string,
+  now: Date = new Date()
+): Promise<{ goal: GoalDto }> {
+  return prisma.$transaction(async (tx) => {
+    const goal = await tx.goal.findFirst({
+      where: { id: goalId, userId },
+      select: { ...goalSelect, completedReason: true },
+    })
+    if (!goal) throw new HttpError(404, 'Nie znaleziono celu')
+    const entry = await tx.progressEntry.findFirst({ where: { id: entryId, goalId } })
+    if (!entry) throw new HttpError(404, 'Nie znaleziono wpisu')
+    if (goal.status === 'archived') throw new HttpError(409, 'Ten cel jest zarchiwizowany')
+
+    await tx.progressEntry.delete({ where: { id: entryId } })
+
+    let updated = await tx.goal.findUniqueOrThrow({ where: { id: goalId }, select: goalSelect })
+    if (goal.status === 'completed' && goal.completedReason === 'target') {
+      const deposits = await tx.progressEntry.findMany({
+        where: { goalId, kind: 'deposit' },
+        select: { value: true },
+      })
+      const total = deposits.reduce((sum, d) => sum + Math.round(d.value * 100), 0)
+      if (total < Math.round((goal.targetValue ?? 0) * 100)) {
+        updated = await tx.goal.update({
+          where: { id: goalId },
+          data: { status: 'active', completedReason: null },
+          select: goalSelect,
+        })
+        await tx.post.deleteMany({ where: { goalId, type: 'milestone', milestone: 'completed' } })
+      }
+    }
+
+    const [withStats] = await attachStats([updated], now, tx)
+    return { goal: withStats as GoalDto }
+  })
+}
+
+/** Historia mojego celu od najnowszych wpisów, stronicowana kursorem (id ostatniego wpisu) */
+export async function listProgress(
+  userId: string,
+  goalId: string,
+  cursor?: string
+): Promise<{ items: ProgressEntryDto[]; nextCursor: string | null }> {
+  const goal = await prisma.goal.findFirst({ where: { id: goalId, userId }, select: { id: true } })
+  if (!goal) throw new HttpError(404, 'Nie znaleziono celu')
+
+  const rows = await prisma.progressEntry.findMany({
+    where: { goalId },
+    orderBy: [{ day: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+    take: HISTORY_PAGE_SIZE + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    select: entrySelect,
+  })
+  const page = rows.slice(0, HISTORY_PAGE_SIZE)
+  const nextCursor = rows.length > HISTORY_PAGE_SIZE ? (page.at(-1)?.id ?? null) : null
+  return { items: page.map(toEntryDto), nextCursor }
 }
