@@ -1,5 +1,5 @@
+import { parseDay, todayInAppZone } from '../domain/days.js'
 import {
-  APP_TIME_ZONE,
   DEFAULT_GOAL_CATEGORY,
   DEFAULT_GOAL_TYPE,
   GOAL_AMOUNT_MAX,
@@ -15,24 +15,8 @@ import {
 import type { CreateGoalInput } from '../services/goalsService.js'
 import { HttpError } from './httpError.js'
 
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
-
-/** Dzisiejsza data w strefie aplikacji jako "YYYY-MM-DD" */
-export function todayInAppZone(now: Date = new Date()): string {
-  // Format en-CA daje akurat YYYY-MM-DD
-  return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE }).format(now)
-}
-
-/** "YYYY-MM-DD" na północ UTC tego dnia albo null, gdy dzień nie istnieje (np. 2026-02-30) */
-function parseDay(value: string): Date | null {
-  const match = DATE_PATTERN.exec(value)
-  if (!match) return null
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  const date = new Date(Date.UTC(year, month - 1, day))
-  const sameDay =
-    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-  return sameDay ? date : null
-}
+// Funkcje dni są w domain/days.ts; eksport zostaje, bo korzystają z niego testy i inne moduły
+export { todayInAppZone }
 
 function parseTargetValue(type: GoalType, value: unknown): number | null | string {
   // Seria dzienna nie ma wartości docelowej. Starą wartość z formularza (po zmianie typu) pomijamy.
