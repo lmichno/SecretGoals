@@ -267,3 +267,61 @@ describe('GET /api/goals/:id', () => {
     expect(foreign.body).toEqual({ error: 'Nie znaleziono celu' })
   })
 })
+
+describe('statystyki celu (US03)', () => {
+  it('nowy cel serii ma puste statystyki i pierwszy próg 7 dni', async () => {
+    const { agent } = await loggedInAgent()
+
+    const res = await agent.post('/api/goals').send({ title: 'Zero nikotyny' })
+
+    expect(res.status).toBe(201)
+    expect(res.body.stats).toEqual({
+      currentStreak: 0,
+      longestStreak: 0,
+      total: null,
+      percent: null,
+      thisWeekCount: null,
+      doneToday: false,
+      daysToFill: [],
+      nextMilestone: { key: 'streak_7', at: 7 },
+      deadlinePassed: false,
+      supporters: 0,
+    })
+  })
+
+  it('lista i pojedynczy cel mają statystyki liczone z wpisów', async () => {
+    const { agent } = await loggedInAgent()
+    const created = await agent.post('/api/goals').send({ title: 'Zero nikotyny' })
+    await agent
+      .post('/api/goals')
+      .send({ title: 'Oszczędzanie', type: 'amount', targetValue: 1000 })
+    await prisma.progressEntry.create({
+      data: {
+        goalId: created.body.id,
+        day: new Date(`${todayInAppZone()}T00:00:00.000Z`),
+        kind: 'done',
+      },
+    })
+
+    const list = await agent.get('/api/goals')
+    const one = await agent.get(`/api/goals/${created.body.id}`)
+
+    expect(list.body).toHaveLength(2)
+    for (const goal of list.body) expect(goal).toHaveProperty('stats')
+    expect(one.body.stats).toMatchObject({ currentStreak: 1, doneToday: true })
+    const amountGoal = list.body.find((g: { type: string }) => g.type === 'amount')
+    expect(amountGoal.stats).toMatchObject({ total: 0, percent: 0 })
+  })
+
+  it('kibice to różne osoby wspierające posty celu', async () => {
+    const { agent } = await loggedInAgent()
+    const { userId: friendId } = await loggedInAgent('kibic@secretgoals.pl')
+    const created = await agent.post('/api/goals').send({ title: 'Zero nikotyny' })
+    const post = await prisma.post.findFirstOrThrow({ where: { goalId: created.body.id } })
+    await prisma.support.create({ data: { postId: post.id, userId: friendId } })
+
+    const one = await agent.get(`/api/goals/${created.body.id}`)
+
+    expect(one.body.stats.supporters).toBe(1)
+  })
+})
