@@ -42,6 +42,23 @@ function parseTargetValue(type: GoalType, value: unknown): number | null | strin
 }
 
 /**
+ * Termin celu (US02): "YYYY-MM-DD" od dziś (czas polski) do 5 lat naprzód. Pusty = brak terminu.
+ * Zwraca datę (północ UTC), null albo komunikat błędu.
+ */
+export function parseTargetDate(value: unknown, now: Date): Date | null | string {
+  if (value === undefined || value === null || value === '') return null
+  const parsed = typeof value === 'string' ? parseDay(value) : null
+  const today = todayInAppZone(now)
+  const maxDay = `${Number(today.slice(0, 4)) + GOAL_TARGET_DATE_MAX_YEARS}${today.slice(4)}`
+  if (!parsed) return 'Podaj poprawną datę'
+  if ((value as string) < today) return 'Termin nie może być w przeszłości'
+  if ((value as string) > maxDay) {
+    return `Termin może być najpóźniej za ${GOAL_TARGET_DATE_MAX_YEARS} lat`
+  }
+  return parsed
+}
+
+/**
  * Sprawdza dane nowego celu z body (US02, ADR-009). Zbiera wszystkie błędy naraz i rzuca 400
  * z polami do wyświetlenia pod formularzem. Pól spoza listy (np. userId, status) nie czyta.
  */
@@ -80,19 +97,10 @@ export function parseGoalInput(body: unknown, now: Date = new Date()): CreateGoa
   }
 
   let targetDate: Date | null = null
-  if (data.targetDate !== undefined && data.targetDate !== null && data.targetDate !== '') {
-    const parsed = typeof data.targetDate === 'string' ? parseDay(data.targetDate) : null
-    const today = todayInAppZone(now)
-    const maxDay = `${Number(today.slice(0, 4)) + GOAL_TARGET_DATE_MAX_YEARS}${today.slice(4)}`
-    if (!parsed) {
-      fields.targetDate = 'Podaj poprawną datę'
-    } else if ((data.targetDate as string) < today) {
-      fields.targetDate = 'Termin nie może być w przeszłości'
-    } else if ((data.targetDate as string) > maxDay) {
-      fields.targetDate = `Termin może być najpóźniej za ${GOAL_TARGET_DATE_MAX_YEARS} lat`
-    } else {
-      targetDate = parsed
-    }
+  if (data.targetDate !== undefined) {
+    const parsed = parseTargetDate(data.targetDate, now)
+    if (typeof parsed === 'string') fields.targetDate = parsed
+    else targetDate = parsed
   }
 
   let isPublic = true
@@ -115,4 +123,36 @@ export function parseGoalInput(body: unknown, now: Date = new Date()): CreateGoa
     targetDate,
     isPublic,
   }
+}
+
+export interface UpdateGoalInput {
+  targetDate?: Date | null
+  status?: 'completed' | 'archived'
+}
+
+/** Decyzja po terminie (US03): nowy termin albo zakończenie / archiwizacja celu */
+export function parseGoalUpdate(body: unknown, now: Date = new Date()): UpdateGoalInput {
+  const data = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
+  const fields: Record<string, string> = {}
+  const input: UpdateGoalInput = {}
+
+  if ('targetDate' in data) {
+    const parsed = parseTargetDate(data.targetDate, now)
+    if (typeof parsed === 'string') fields.targetDate = parsed
+    else input.targetDate = parsed
+  }
+
+  if (data.status !== undefined) {
+    if (data.status === 'completed' || data.status === 'archived') input.status = data.status
+    else fields.status = 'Wybierz: zakończ albo zarchiwizuj'
+  }
+
+  if (!('targetDate' in data) && data.status === undefined) {
+    fields.status = 'Wybierz, co zrobić z celem'
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new HttpError(400, 'Popraw zaznaczone pola', fields)
+  }
+  return input
 }

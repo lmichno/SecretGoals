@@ -9,6 +9,7 @@ import {
 import { computeGoalStats, type GoalStats } from '../domain/goalStats.js'
 import type { EntryKind } from '../domain/progressRules.js'
 import prisma from '../prisma.js'
+import type { UpdateGoalInput } from '../utils/goalValidation.js'
 import { HttpError } from '../utils/httpError.js'
 
 export interface CreateGoalInput {
@@ -137,5 +138,36 @@ export async function createGoal(userId: string, input: CreateGoalInput): Promis
     return goal
   })
   const [withStats] = await attachStats([created])
+  return withStats as GoalDto
+}
+
+/**
+ * Decyzja po terminie (US03): przedłużenie terminu, ręczne zakończenie albo archiwizacja.
+ * Ręczne zakończenie nie tworzy posta i nie otwiera się samo po usunięciu wpisu (ADR-019).
+ */
+export async function updateGoal(
+  userId: string,
+  goalId: string,
+  input: UpdateGoalInput,
+  now: Date = new Date()
+): Promise<GoalDto> {
+  const goal = await prisma.goal.findFirst({ where: { id: goalId, userId }, select: goalSelect })
+  if (!goal) throw new HttpError(404, 'Nie znaleziono celu')
+  if (goal.status === 'archived') throw new HttpError(409, 'Ten cel jest zarchiwizowany')
+  const changesActiveOnly = input.targetDate !== undefined || input.status === 'completed'
+  if (changesActiveOnly && goal.status !== 'active') {
+    throw new HttpError(409, 'Ten cel jest już zakończony')
+  }
+
+  const updated = await prisma.goal.update({
+    where: { id: goalId },
+    data: {
+      ...(input.targetDate !== undefined ? { targetDate: input.targetDate } : {}),
+      ...(input.status === 'completed' ? { status: 'completed', completedReason: 'manual' } : {}),
+      ...(input.status === 'archived' ? { status: 'archived' } : {}),
+    },
+    select: goalSelect,
+  })
+  const [withStats] = await attachStats([updated], now)
   return withStats as GoalDto
 }
