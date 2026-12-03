@@ -1,6 +1,7 @@
 // Dane testowe do demonstracji (ADR-010). Uruchomienie: npm run prisma:seed
 // Skrypt można odpalać wielokrotnie: konto demo jest tworzone tylko raz.
 import { hash } from 'bcryptjs'
+import { addDays, dayToDate, todayInAppZone, weekStart } from '../src/domain/days.js'
 import prisma from '../src/prisma.js'
 
 const DEMO_EMAIL = 'demo@secretgoals.pl'
@@ -38,7 +39,108 @@ async function main() {
     })
   }
 
+  await seedProgressGoals(demo.id)
+
   console.info(`Seed gotowy. Konto demo: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`)
+}
+
+/**
+ * Cele demo z historią postępu (US03), żeby frontend miał na czym pokazać serię, dzień do
+ * uzupełnienia, pasek kwoty i licznik tygodnia. Daty liczymy od dnia uruchomienia seeda.
+ * Każdy cel powstaje tylko raz (po tytule); posty jak w serwisie postępu (ADR-019).
+ */
+async function seedProgressGoals(userId: string) {
+  const today = todayInAppZone()
+  const day = (n: number) => dayToDate(addDays(today, n))
+  const exists = async (title: string) =>
+    (await prisma.goal.count({ where: { userId, title } })) > 0
+
+  if (!(await exists('Zero nikotyny'))) {
+    // 18 dni serii (dziś−19 … dziś−2), wczoraj do uzupełnienia
+    const goal = await prisma.goal.create({
+      data: {
+        userId,
+        title: 'Zero nikotyny',
+        description: 'Rzucam po 8 latach. Najgorzej po kawie.',
+        type: 'daily_streak',
+        category: 'nalog',
+        createdAt: day(-20),
+        posts: { create: { type: 'goal', authorId: userId, createdAt: day(-20) } },
+      },
+    })
+    for (let n = -19; n <= -2; n++) {
+      const entry = await prisma.progressEntry.create({
+        data: { goalId: goal.id, day: day(n), kind: 'done', createdAt: day(n) },
+      })
+      if (n === -13) {
+        await prisma.post.create({
+          data: {
+            type: 'milestone',
+            milestone: 'streak_7',
+            authorId: userId,
+            goalId: goal.id,
+            progressEntryId: entry.id,
+            content: 'Tydzień bez papierosa. Nie wierzyłem, że dam radę.',
+            createdAt: day(n),
+          },
+        })
+      }
+    }
+  }
+
+  if (!(await exists('Spłacić kartę kredytową'))) {
+    // 4 wpłaty po 800 zł co tydzień: 3200 z 8000 zł (40%), próg 25% przy trzeciej wpłacie
+    const goal = await prisma.goal.create({
+      data: {
+        userId,
+        title: 'Spłacić kartę kredytową',
+        type: 'amount',
+        category: 'finanse',
+        targetValue: 8000,
+        targetDate: dayToDate(addDays(today, 210)),
+        createdAt: day(-25),
+        posts: { create: { type: 'goal', authorId: userId, createdAt: day(-25) } },
+      },
+    })
+    for (const [i, n] of [-21, -14, -7, 0].entries()) {
+      const entry = await prisma.progressEntry.create({
+        data: { goalId: goal.id, day: day(n), kind: 'deposit', value: 800, createdAt: day(n) },
+      })
+      if (i === 2) {
+        await prisma.post.create({
+          data: {
+            type: 'milestone',
+            milestone: 'amount_25',
+            authorId: userId,
+            goalId: goal.id,
+            progressEntryId: entry.id,
+            createdAt: day(n),
+          },
+        })
+      }
+    }
+  }
+
+  if (!(await exists('Bieganie 3 razy w tygodniu'))) {
+    // 5 poprzednich tygodni po 3 treningi, w bieżącym jeden: seria 5 tygodni (cel prywatny)
+    const monday = weekStart(today)
+    const goal = await prisma.goal.create({
+      data: {
+        userId,
+        title: 'Bieganie 3 razy w tygodniu',
+        type: 'weekly_count',
+        category: 'sport',
+        targetValue: 3,
+        isPublic: false,
+        createdAt: dayToDate(addDays(monday, -35)),
+      },
+    })
+    const days = [1, 2, 3, 4, 5].flatMap((w) => [0, 2, 4].map((k) => addDays(monday, -7 * w + k)))
+    days.push(monday)
+    await prisma.progressEntry.createMany({
+      data: days.map((d) => ({ goalId: goal.id, day: dayToDate(d), kind: 'session' })),
+    })
+  }
 }
 
 main()
