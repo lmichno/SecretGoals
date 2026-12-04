@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
 import { GoalPill } from '../ui'
 import type { Goal } from '../../api/goals'
+import { pluralDays } from '../../utils/progressFormat'
 
 interface GoalSwitcherProps {
   goals: Goal[]
@@ -10,13 +11,16 @@ interface GoalSwitcherProps {
 }
 
 function getGoalBadge(goal: Goal): string {
+  if (goal.status === 'completed' && goal.type !== 'amount') {
+    return 'Zakończony'
+  }
   if (goal.type === 'daily_streak') {
-    return '0 dni'
+    return pluralDays(goal.stats.currentStreak ?? 0)
   }
   if (goal.type === 'amount') {
-    return '0%'
+    return `${goal.stats.percent ?? 0}%`
   }
-  return `0/${goal.targetValue ?? 3}`
+  return `${goal.stats.thisWeekCount ?? 0}/${goal.targetValue ?? 3}`
 }
 
 /**

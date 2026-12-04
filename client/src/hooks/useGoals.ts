@@ -10,6 +10,8 @@ export interface UseGoalsResult {
   loadFailed: boolean
   setSelectedGoalId: (id: string) => void
   handleGoalCreated: (newGoal: Goal) => void
+  handleGoalUpdated: (updatedGoal: Goal) => void
+  handleGoalArchived: (goalId: string) => void
   refreshGoals: () => Promise<void>
 }
 
@@ -70,6 +72,22 @@ export function useGoals(): UseGoalsResult {
     setSelectedGoalId(newGoal.id)
   }, [])
 
+  /** Podmienia zaktualizowany cel na liście (po zapisie/cofnięciu postępu lub PATCH /api/goals/:id). */
+  const handleGoalUpdated = useCallback((updatedGoal: Goal) => {
+    setGoals((prev) => prev.map((g) => (g.id === updatedGoal.id ? updatedGoal : g)))
+  }, [])
+
+  /** Usuwa zarchiwizowany cel z listy i wybiera kolejny dostępny cel. */
+  const handleGoalArchived = useCallback((goalId: string) => {
+    setGoals((prev) => {
+      const remaining = prev.filter((g) => g.id !== goalId)
+      setSelectedGoalId((currentId) =>
+        currentId === goalId ? (remaining[0]?.id ?? null) : currentId
+      )
+      return remaining
+    })
+  }, [])
+
   const selectedGoal = useMemo(
     () => goals.find((g) => g.id === selectedGoalId) ?? goals[0] ?? null,
     [goals, selectedGoalId]
@@ -83,6 +101,8 @@ export function useGoals(): UseGoalsResult {
     loadFailed,
     setSelectedGoalId,
     handleGoalCreated,
+    handleGoalUpdated,
+    handleGoalArchived,
     refreshGoals,
   }
 }

@@ -1,111 +1,256 @@
-import { CalendarCheck, Flame, PiggyBank, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, Check, Flame, PiggyBank, RotateCcw, type LucideIcon } from 'lucide-react'
 import { Badge, Card, IconTile, Overline, ProgressBar, StatTile, cn } from '../ui'
-import { CATEGORY_LABELS, TYPE_LABELS, type Goal, type GoalType } from '../../api/goals'
+import { CATEGORY_LABELS, TYPE_LABELS, type Goal } from '../../api/goals'
+import type { ProgressEntry } from '../../api/progress'
+import {
+  addDaysToDay,
+  daysWord,
+  formatPln,
+  formatTargetDate,
+  getCurrentWeekDays,
+  getTodayDay,
+  pluralDays,
+  pluralWeeks,
+  supportersLabel,
+} from '../../utils/progressFormat'
 
 interface GoalCardProps {
   goal: Goal
+  entries: ProgressEntry[]
 }
 
-interface Stat {
+interface StatItem {
   value: string
   label: string
+  tone?: 'neutral' | 'support'
 }
 
 interface CardContent {
   icon: LucideIcon
   big: string
   bigLabel: string
+  backfillNote: string | null
+  progressValue: number
   progressLabel: string
-  /** Podpowiedź pod paskiem, gdy cel nie ma terminu (null = brak). */
   defaultHint: string | null
-  stats: Stat[]
+  stats: StatItem[]
 }
 
-/** Próg pierwszego kamienia milowego serii (prototyp: „18 / 21 dni do kamienia milowego”). */
-const STREAK_MILESTONE_DAYS = 21
+const WEEK_LABELS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'] as const
 
-const PRIVATE_HINT =
-  'Cel prywatny: nie pojawia się w społeczności, ale możesz go upublicznić w każdej chwili.'
+const PRIVATE_HINT = 'Cel prywatny: widoczny tylko dla Ciebie.'
 
-/** „8 000 zł” (w pl-PL domyślnie liczby 4-cyfrowe nie mają separatora tysięcy). */
-const formatPln = (value: number) =>
-  `${value
-    .toLocaleString('en-US', {
-      minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-      maximumFractionDigits: 2,
-    })
-    .replace(/,/g, '\u00a0')
-    .replace('.', ',')} zł`
-
-/** „2027-03-01T00:00:00.000Z” → „1 marca 2027” (kontrakt: termin to północ UTC). */
-function formatTargetDate(targetDate: string): string {
-  return new Date(targetDate).toLocaleDateString('pl-PL', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+function buildBackfillNote(daysToFill: string[], today: string): string | null {
+  if (daysToFill.length === 0) return null
+  const yesterday = addDaysToDay(today, -1)
+  if (daysToFill.length === 1 && daysToFill[0] === yesterday) {
+    return 'uzupełnij wczoraj'
+  }
+  return daysToFill.length === 1
+    ? '1 dzień do uzupełnienia'
+    : `${daysToFill.length} dni do uzupełnienia`
 }
 
-/**
- * Treść karty zależna od typu, wg `goals` w Main.dc.html. Postęp (US03) jeszcze nie istnieje,
- * więc liczby są zerowe, a z prototypu bierzemy tylko etykiety, które pasują do każdego celu.
- */
-function contentFor(type: GoalType, targetValue: number | null): CardContent {
-  switch (type) {
-    case 'daily_streak':
+function buildContent(goal: Goal, entries: ProgressEntry[], today: string): CardContent {
+  const { stats } = goal
+  const isCompleted = goal.status === 'completed'
+  const supportTile: StatItem[] = goal.isPublic
+    ? [
+        {
+          value: String(stats.supporters),
+          label: supportersLabel(stats.supporters),
+          tone: 'support',
+        },
+      ]
+    : []
+
+  switch (goal.type) {
+    case 'daily_streak': {
+      const current = stats.currentStreak ?? 0
+      const longest = stats.longestStreak ?? 0
+      const weekDays = new Set(getCurrentWeekDays(today))
+      const doneInWeek = new Set(
+        entries.filter((e) => e.kind === 'done' && weekDays.has(e.day)).map((e) => e.day)
+      ).size
+
+      const next = stats.nextMilestone
+      const progressValue = isCompleted
+        ? 100
+        : next
+          ? Math.min(100, Math.round((current / next.at) * 100))
+          : 100
+      const progressLabel = isCompleted
+        ? 'Cel zakończony'
+        : next
+          ? `${current} / ${next.at} dni do kamienia milowego`
+          : 'Wszystkie progi serii osiągnięte'
+
+      const defaultHint = isCompleted
+        ? 'Historia wszystkich dni zostaje na Twoim koncie.'
+        : next
+          ? `Po ${pluralDays(next.at)} w społeczności pojawi się automatyczny post z Twoim kamieniem milowym.`
+          : 'Utrzymujesz świetną serię — wszystkie progi zostały zdobyte.'
+
       return {
         icon: Flame,
-        big: '0',
-        bigLabel: 'dni z rzędu',
-        progressLabel: `0 / ${STREAK_MILESTONE_DAYS} dni do kamienia milowego`,
-        defaultHint: `Po ${STREAK_MILESTONE_DAYS} dniach w społeczności pojawi się automatyczny post z Twoim kamieniem milowym.`,
+        big: String(current),
+        bigLabel: `${daysWord(current)} z rzędu`,
+        backfillNote: buildBackfillNote(stats.daysToFill, today),
+        progressValue,
+        progressLabel,
+        defaultHint,
         stats: [
-          { value: '0', label: 'najdłuższa seria' },
-          { value: '0/7', label: 'dni w tym tygodniu' },
-        ],
-      }
-    case 'amount': {
-      const target = targetValue ?? 0
-      return {
-        icon: PiggyBank,
-        big: formatPln(0),
-        bigLabel: `z ${formatPln(target)}`,
-        progressLabel: `Kamień milowy przy ${formatPln(Math.round(target / 2))}`,
-        defaultHint: 'Zapisuj wpłaty, aby zbliżać się do kwoty docelowej.',
-        stats: [
-          { value: '0', label: 'wpłat w tym miesiącu' },
-          { value: formatPln(0), label: 'średnia wpłata' },
-          { value: '0 tyg.', label: 'aktywności' },
+          { value: String(longest), label: 'najdłuższa seria' },
+          { value: `${doneInWeek}/7`, label: 'dni w tym tygodniu' },
+          ...supportTile,
         ],
       }
     }
+
+    case 'amount': {
+      const target = goal.targetValue ?? 0
+      const total = stats.total ?? 0
+      const percent = stats.percent ?? 0
+      const remaining = Math.max(0, Math.round((target - total) * 100) / 100)
+      const surplus = Math.max(0, Math.round((total - target) * 100) / 100)
+
+      const next = stats.nextMilestone
+      const progressLabel = isCompleted
+        ? `Cel osiągnięty (${percent}%)`
+        : next && next.key !== 'completed'
+          ? `Kamień milowy przy ${formatPln(next.at)}`
+          : `Do celu: ${formatPln(target)}`
+
+      const defaultHint = isCompleted
+        ? 'Cel kwotowy został zrealizowany.'
+        : 'Zapisuj wpłaty, aby zbliżać się do kwoty docelowej.'
+
+      return {
+        icon: PiggyBank,
+        big: formatPln(total),
+        bigLabel: `z ${formatPln(target)}`,
+        backfillNote: null,
+        progressValue: Math.min(100, percent),
+        progressLabel,
+        defaultHint,
+        stats: [
+          surplus > 0
+            ? { value: `+${formatPln(surplus)}`, label: 'ponad cel' }
+            : { value: formatPln(remaining), label: 'zostało do celu' },
+          { value: `${percent}%`, label: 'realizacji' },
+          ...supportTile,
+        ],
+      }
+    }
+
     case 'weekly_count': {
-      const target = targetValue ?? 3
+      const target = goal.targetValue ?? 3
+      const count = stats.thisWeekCount ?? 0
+      const currentStreak = stats.currentStreak ?? 0
+      const longestStreak = stats.longestStreak ?? 0
+      const progressValue = isCompleted ? 100 : Math.min(100, Math.round((count / target) * 100))
+      const next = stats.nextMilestone
+
+      const defaultHint = isCompleted
+        ? 'Cel został zakończony.'
+        : next
+          ? `Następny kamień milowy: ${pluralWeeks(next.at)} z rzędu z celem.`
+          : 'Nowy tydzień startuje w poniedziałek.'
+
       return {
         icon: CalendarCheck,
-        big: `0/${target}`,
+        big: `${count}/${target}`,
         bigLabel: 'w tym tygodniu',
-        progressLabel: 'Tydzień kończy się w niedzielę',
-        defaultHint: null,
+        backfillNote: null,
+        progressValue,
+        progressLabel: isCompleted ? 'Cel zakończony' : 'Tydzień kończy się w niedzielę',
+        defaultHint,
         stats: [
-          { value: '0', label: 'tygodnie z rzędu' },
-          { value: '0', label: 'łącznie' },
+          { value: String(currentStreak), label: 'tygodnie z rzędu' },
+          { value: String(longestStreak), label: 'najdłuższa seria' },
+          ...supportTile,
         ],
       }
     }
   }
 }
 
-/** Główna karta celu (Main.dc.html / DesktopGoals.dc.html, makieta 04). */
-export function GoalCard({ goal }: GoalCardProps) {
-  const content = contentFor(goal.type, goal.targetValue)
+type DayCellState = 'done' | 'slip' | 'today' | 'future' | 'miss'
+
+function WeekStrip({ entries, today }: { entries: ProgressEntry[]; today: string }) {
+  const days = getCurrentWeekDays(today)
+  const kindByDay = new Map<string, ProgressEntry['kind']>()
+  for (const entry of entries) {
+    if (!kindByDay.has(entry.day)) {
+      kindByDay.set(entry.day, entry.kind)
+    }
+  }
+
+  return (
+    <div aria-label="Bieżący tydzień" className="flex justify-between gap-1">
+      {days.map((day, idx) => {
+        const label = WEEK_LABELS[idx]
+        const kind = kindByDay.get(day)
+        let state: DayCellState
+        if (kind === 'done') state = 'done'
+        else if (kind === 'slip') state = 'slip'
+        else if (day === today) state = 'today'
+        else if (day > today) state = 'future'
+        else state = 'miss'
+
+        const statusText: Record<DayCellState, string> = {
+          done: 'zaliczone',
+          slip: 'potknięcie',
+          today: 'dziś, brak wpisu',
+          future: 'nadchodzący dzień',
+          miss: 'brak wpisu',
+        }
+
+        return (
+          <div
+            key={day}
+            title={`${label}: ${statusText[state]}`}
+            className="flex flex-1 flex-col items-center gap-1.5"
+          >
+            <div
+              aria-hidden="true"
+              className={cn(
+                'flex size-8 items-center justify-center rounded-[10px]',
+                state === 'done' && 'bg-accent text-accent-ink',
+                state === 'slip' && 'border border-danger-border bg-danger-soft text-danger',
+                state === 'today' && 'border-2 border-accent bg-transparent',
+                state === 'future' && 'border border-dashed border-border-strong bg-surface',
+                state === 'miss' && 'border border-border-strong bg-surface-2'
+              )}
+            >
+              {state === 'done' && <Check size={14} strokeWidth={3} />}
+              {state === 'slip' && <RotateCcw size={13} strokeWidth={2.5} />}
+            </div>
+            <span className="text-tiny text-muted" aria-hidden="true">
+              {label}
+            </span>
+            <span className="sr-only">
+              {label}: {statusText[state]}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Główna karta celu (Main.dc.html / DesktopGoals.dc.html, z żywymi statystykami US03). */
+export function GoalCard({ goal, entries }: GoalCardProps) {
+  const today = getTodayDay()
+  const content = buildContent(goal, entries, today)
   const Icon = content.icon
-  const hint = goal.targetDate
-    ? `Termin: ${formatTargetDate(goal.targetDate)}.`
-    : goal.isPublic
-      ? content.defaultHint
-      : PRIVATE_HINT
+
+  const hint =
+    goal.targetDate && !goal.stats.deadlinePassed
+      ? `Termin: ${formatTargetDate(goal.targetDate)}.`
+      : goal.isPublic || goal.status === 'completed'
+        ? content.defaultHint
+        : PRIVATE_HINT
 
   return (
     <Card aria-label="Wybrany cel" className="gap-4">
@@ -121,7 +266,14 @@ export function GoalCard({ goal }: GoalCardProps) {
             <p className="m-0 text-small leading-[1.45] text-muted">{goal.description}</p>
           )}
         </div>
-        <Badge className="shrink-0 px-2.5 py-1.5">{goal.isPublic ? 'Publiczny' : 'Prywatny'}</Badge>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {goal.status === 'completed' && (
+            <Badge tone="accent-soft" className="px-2.5 py-1.5">
+              Ukończony
+            </Badge>
+          )}
+          <Badge className="px-2.5 py-1.5">{goal.isPublic ? 'Publiczny' : 'Prywatny'}</Badge>
+        </div>
       </div>
 
       <div className="flex items-center gap-3.5">
@@ -132,20 +284,27 @@ export function GoalCard({ goal }: GoalCardProps) {
           <span className="font-display text-stat font-extrabold tabular-nums lg:text-stat-lg">
             {content.big}
           </span>
-          <span className="mt-1 text-ui text-muted">{content.bigLabel}</span>
+          <span className="mt-1 text-ui text-muted">
+            {content.bigLabel}
+            {content.backfillNote && (
+              <span className="text-accent-light"> · {content.backfillNote}</span>
+            )}
+          </span>
         </div>
       </div>
 
       <div className="flex flex-col gap-2">
-        <ProgressBar value={0} label={content.progressLabel} />
+        <ProgressBar value={content.progressValue} label={content.progressLabel} />
         {hint && <span className="text-caption leading-[1.4] text-muted">{hint}</span>}
       </div>
 
       <div className={cn('grid gap-2', content.stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
         {content.stats.map((stat) => (
-          <StatTile key={stat.label} value={stat.value} label={stat.label} />
+          <StatTile key={stat.label} value={stat.value} label={stat.label} tone={stat.tone} />
         ))}
       </div>
+
+      {goal.type === 'daily_streak' && <WeekStrip entries={entries} today={today} />}
     </Card>
   )
 }

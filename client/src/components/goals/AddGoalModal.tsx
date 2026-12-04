@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { X, Target } from 'lucide-react'
 import { IconButton } from '../ui'
 import { AddGoalForm } from './AddGoalForm'
-import type { Goal } from '../../api/goals'
+import type { CreateGoalInput, Goal } from '../../api/goals'
 
 interface AddGoalModalProps {
   isOpen: boolean
   onClose: () => void
   onGoalCreated: (goal: Goal) => void
+  initialValues?: Partial<CreateGoalInput>
 }
 
-export function AddGoalModal({ isOpen, onClose, onGoalCreated }: AddGoalModalProps) {
+export function AddGoalModal({ isOpen, onClose, onGoalCreated, initialValues }: AddGoalModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const previousActiveElement = useRef<HTMLElement | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -83,6 +84,7 @@ export function AddGoalModal({ isOpen, onClose, onGoalCreated }: AddGoalModalPro
         </div>
 
         <AddGoalForm
+          initialValues={initialValues}
           onSuccess={(newGoal) => {
             onGoalCreated(newGoal)
             onClose()

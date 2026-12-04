@@ -141,3 +141,32 @@
     display: none;
   }
 }
+
+/* Stonowane konfetti wyłącznie przy ukończeniu celu (100%, US03) */
+@keyframes sg-confetti-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -16px, 0) rotate(0deg);
+  }
+  12% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sg-drift, 16px), 78vh, 0) rotate(320deg);
+  }
+}
+
+.sg-confetti-piece {
+  animation: sg-confetti-fall var(--sg-dur, 2.4s) ease-out var(--sg-delay, 0s) 1 forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-confetti-piece {
+    display: none;
+    animation: none;
+  }
+}

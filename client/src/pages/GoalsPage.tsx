@@ -1,24 +1,34 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
+import type { CreateGoalInput } from '../api/goals'
 import { Button, Card } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import { useGoals } from '../hooks/useGoals'
+import { useGoalProgress } from '../hooks/useGoalProgress'
 import { MobileHeader } from '../components/layout/MobileHeader'
 import { GoalSwitcher } from '../components/goals/GoalSwitcher'
 import { GoalCard } from '../components/goals/GoalCard'
 import { TodayProgressCard } from '../components/goals/TodayProgressCard'
+import { ProgressHistoryCard } from '../components/goals/ProgressHistoryCard'
+import { ProgressToast } from '../components/goals/ProgressToast'
+import { MilestoneCelebrationModal } from '../components/goals/MilestoneCelebrationModal'
+import { DeadlineBanner } from '../components/goals/DeadlineBanner'
 import { PeerCard } from '../components/goals/PeerCard'
 import { EmptyGoalsState } from '../components/goals/EmptyGoalsState'
 import { GoalsLoadError } from '../components/goals/GoalsLoadError'
 import { AddGoalModal } from '../components/goals/AddGoalModal'
 
 /**
- * Ekran Cele (US02, ADR-013): makiety 03 (powitanie) i 04 (cele),
- * stany S-cele-ladowanie, S-cele-blad, S-cele-pusto. Układ (sidebar / dolna nawigacja) daje AppLayout.
+ * Ekran Cele (US02 + US03, ADR-013, ADR-019): lista celów, żywe statystyki,
+ * zapis/cofanie postępu, historia z notatkami, kamienie milowe i decyzja po terminie.
  */
 export function GoalsPage() {
   const { user } = useAuth()
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [addGoalPrefill, setAddGoalPrefill] = useState<Partial<CreateGoalInput> | undefined>(
+    undefined
+  )
+
   const {
     goals,
     selectedGoal,
@@ -27,12 +37,45 @@ export function GoalsPage() {
     loadFailed,
     setSelectedGoalId,
     handleGoalCreated,
+    handleGoalUpdated,
+    handleGoalArchived,
     refreshGoals,
   } = useGoals()
 
+  const {
+    entries,
+    nextCursor,
+    historyLoading,
+    historyLoadingMore,
+    historyError,
+    submitting,
+    deletingEntryId,
+    todayEntryKind,
+    latestThisWeekSessionId,
+    toast,
+    celebration,
+    submitProgress,
+    deleteEntry,
+    undoToastEntry,
+    retryToastAction,
+    dismissToast,
+    closeCelebration,
+    loadMoreHistory,
+    refreshHistory,
+  } = useGoalProgress(selectedGoal, handleGoalUpdated)
+
   if (!user) return null
 
-  const openAddModal = () => setIsAddModalOpen(true)
+  const openAddModal = (prefill?: Partial<CreateGoalInput>) => {
+    setAddGoalPrefill(prefill)
+    setIsAddModalOpen(true)
+  }
+
+  const closeAddModal = () => {
+    setIsAddModalOpen(false)
+    setAddGoalPrefill(undefined)
+  }
+
   const showNewGoalButton = !loading && (loadFailed || goals.length > 0)
 
   return (
@@ -47,7 +90,7 @@ export function GoalsPage() {
             size="md"
             className="hidden px-[18px] lg:inline-flex"
             icon={<Plus size={18} aria-hidden="true" />}
-            onClick={openAddModal}
+            onClick={() => openAddModal()}
           >
             Nowy cel
           </Button>
@@ -61,30 +104,77 @@ export function GoalsPage() {
       ) : loadFailed ? (
         <GoalsLoadError onRetry={() => void refreshGoals()} />
       ) : goals.length === 0 ? (
-        <EmptyGoalsState alias={user.alias} onAddGoal={openAddModal} />
+        <EmptyGoalsState alias={user.alias} onAddGoal={() => openAddModal()} />
       ) : (
         <>
           <GoalSwitcher
             goals={goals}
             selectedGoalId={selectedGoalId}
             onSelectGoal={setSelectedGoalId}
-            onAddGoal={openAddModal}
+            onAddGoal={() => openAddModal()}
           />
+
           {selectedGoal && (
-            <div className="grid items-start gap-3.5 lg:grid-cols-2 lg:gap-5">
-              <GoalCard goal={selectedGoal} />
-              <div className="flex flex-col gap-3.5 lg:gap-5">
-                <TodayProgressCard goal={selectedGoal} />
-                <PeerCard goal={selectedGoal} />
+            <>
+              <DeadlineBanner
+                key={selectedGoal.id}
+                goal={selectedGoal}
+                onGoalUpdated={handleGoalUpdated}
+                onGoalArchived={handleGoalArchived}
+              />
+
+              <div className="grid items-start gap-3.5 lg:grid-cols-2 lg:gap-5">
+                <GoalCard goal={selectedGoal} entries={entries} />
+                <div className="flex flex-col gap-3.5 lg:gap-5">
+                  <TodayProgressCard
+                    key={selectedGoal.id}
+                    goal={selectedGoal}
+                    submitting={submitting}
+                    todayEntryKind={todayEntryKind}
+                    latestThisWeekSessionId={latestThisWeekSessionId}
+                    onSubmitProgress={submitProgress}
+                    onDeleteEntry={deleteEntry}
+                    onAddNewGoal={() => openAddModal()}
+                  />
+                  <ProgressHistoryCard
+                    entries={entries}
+                    loading={historyLoading}
+                    loadingMore={historyLoadingMore}
+                    error={historyError}
+                    nextCursor={nextCursor}
+                    canDelete={selectedGoal.status !== 'archived'}
+                    deletingEntryId={deletingEntryId}
+                    submitting={submitting}
+                    onDeleteEntry={deleteEntry}
+                    onLoadMore={loadMoreHistory}
+                    onRetry={refreshHistory}
+                  />
+                  <PeerCard goal={selectedGoal} />
+                </div>
               </div>
-            </div>
+            </>
           )}
         </>
       )}
 
+      <ProgressToast
+        toast={toast}
+        submitting={submitting}
+        onUndo={undoToastEntry}
+        onRetry={retryToastAction}
+        onDismiss={dismissToast}
+      />
+
+      <MilestoneCelebrationModal
+        celebration={celebration}
+        onClose={closeCelebration}
+        onStartNewGoal={(prefill) => openAddModal(prefill)}
+      />
+
       <AddGoalModal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        initialValues={addGoalPrefill}
+        onClose={closeAddModal}
         onGoalCreated={handleGoalCreated}
       />
     </main>
