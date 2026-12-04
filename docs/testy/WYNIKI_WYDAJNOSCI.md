@@ -39,16 +39,23 @@ Sprawdziliśmy zachowanie systemu w dwóch wymiarach obciążenia:
 
 | # | Scenariusz | Obciążenie | Żądania | RPS | p50 (ms) | p95 (ms) | p99 (ms) | Błędy | Kryterium | Wynik |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| 1 | `health` (`GET /api/health`) | 50 VU, 60 s | 655 388 | 10 922,0 | 4,22 | **10,13** | 12,81 | 0% | p95 < 50 ms, błędy < 1% | **PASS** |
+| 1 | `health` (`GET /api/health`)¹ | 50 VU, 60 s | 655 388 | 10 922,0 | 4,22 | **10,13** | 12,81 | 0% | p95 < 50 ms, błędy < 1% | **PASS** |
 | 2 | `goals-read` (`GET /api/goals`) | 20 VU, 60 s | 29 749 | 482,6 | 37,97 | **48,86** | 63,77 | 0% | p95 < 200 ms, błędy < 1% | **PASS** |
 | 3 | `goals-write` (`POST→GET→DELETE /api/goals`) | 10 VU, 60 s | 10 939 | 177,4 | 44,47 | **59,63** | 730,74 | 0% | p95 < 300 ms, błędy < 1% | **PASS** |
-| 4 | `auth-login` (`POST /api/auth/login`) | 10 VU, 60 s | 996 | 16,5 | 606,88 | **912,41** | 1 026,25 | 0% | p95 < 500 ms, błędy < 1% | **FAIL\*** |
+| 4 | `auth-login` (`POST /api/auth/login`)² | 10 VU, 60 s | 996 | 16,5 | 606,88 | **912,41** | 1 026,25 | 0% | p95 < 500 ms, błędy < 1% | **FAIL** (próg p95) |
 | 5 | `progress-flow` (`POST→GET×2→DELETE /progress`) | 10 VU, 60 s | 12 846 | 211,3 | 35,81 | **63,34** | 465,74 | 0% | zapis/usun. < 300 ms, odczyt < 200 ms | **PASS** |
 | 6 | `data-volume` (profile S / M / L) | 10 VU × 30 s / profil | 12 487 | 132,3 | 54,93 | **179,65** | 590,78 | 0% | S < 200 ms, M < 300 ms, L < 500 ms | **PASS** |
 | 7 | `stress-ramp` (`GET /api/goals`) | 10 → 200 VU, 180 s | 90 116 | 490,6 | 171,12 | **384,66** | 428,77 | 0% | próg p95 > 1 000 ms (obserwacja) | **PASS** |
 
-\* Przekroczenie progu w `auth-login` było przewidywane w [PLAN_TESTOW.md](PLAN_TESTOW.md#L112-L114)
-i wynika ze świadomego kompromisu bezpieczeństwa (bcrypt cost 10, ADR-008) – szczegóły w sekcji 4.
+¹ **Uwaga dot. `health`:** wysoki wynik **10 922 RPS** dotyczy wyłącznie lekkiego endpointu
+technicznego (punkt odniesienia / *baseline*, bez uwierzytelniania i logiki domenowej) i **nie
+odzwierciedla przepustowości operacji biznesowych** (dla celów i postępów wynosi ona 132–491 RPS).
+
+² **Uwaga dot. `auth-login`:** status **FAIL** oznacza **wyłącznie przekroczenie przyjętego progu
+czasowego (`p95 = 912,41 ms > 500 ms`), a nie awarię czy błędy aplikacji** – wszystkie 996 żądań
+zakończyło się poprawnym statusem `200 OK` (0% błędów, 100% zaliczonych asercji). Wynik był
+przewidywany w [PLAN_TESTOW.md](PLAN_TESTOW.md#L112-L114) jako świadomy kompromis bezpieczeństwa
+(bcrypt cost 10, ADR-008) – szczegóły w sekcji 4.
 
 ---
 
@@ -113,9 +120,11 @@ znaków**, `shareNote: true`).
 
 ## 4. Zidentyfikowane wąskie gardła i wnioski
 
-1. **Logowanie (`POST /api/auth/login`) – główne wąskie gardło CPU (świadomy kompromis):**
+1. **Logowanie (`POST /api/auth/login`) – główne wąskie gardło CPU (świadomy kompromis, nie błąd):**
    - Przy 10 stałych VU (ciągłe logowanie bez pauz) przepustowość wynosi **16,5 logowań/s**, a
-     `p95 = 912,41 ms` (powyżej progu 500 ms).
+     `p95 = 912,41 ms` (powyżej progu 500 ms). **Status `FAIL` wynika wyłącznie z przekroczenia
+     progu opóźnienia, a nie z błędów czy niestabilności serwera** (996/996 odpowiedzi `200 OK`,
+     0% błędów).
    - Przyczyną jest użycie `bcryptjs` (implementacja w czystym JS obciążająca główną pętlę zdarzeń
      Node.js) z kosztem `BCRYPT_COST = 10` (~60 ms CPU na weryfikację hasła).
    - **Decyzja:** zgodnie z ADR-008 i [PLAN_TESTOW.md](PLAN_TESTOW.md#L112-L114) **nie obniżamy
