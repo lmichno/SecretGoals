@@ -1,8 +1,9 @@
 import { createRequire } from 'node:module'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 
-const E2E_DB_PATH = fileURLToPath(new URL('../../server/prisma/e2e.db', import.meta.url))
-const serverRequire = createRequire(new URL('../../server/package.json', import.meta.url))
+const REPO_ROOT = process.cwd()
+const E2E_DB_PATH = resolve(REPO_ROOT, 'server/prisma/e2e.db')
+const serverRequire = createRequire(resolve(REPO_ROOT, 'server/package.json'))
 
 interface SqliteStatement {
   run: (...params: unknown[]) => { changes: number }

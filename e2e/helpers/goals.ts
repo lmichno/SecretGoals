@@ -22,8 +22,10 @@ export async function openAddGoalModal(page: Page): Promise<void> {
   if (await firstGoalBtn.isVisible()) {
     await firstGoalBtn.click()
   } else {
-    const desktopBtn = page.getByRole('button', { name: 'Nowy cel' })
-    const mobileBtn = page.getByRole('button', { name: 'Dodaj nowy cel' })
+    const desktopBtn = page.getByRole('button', { name: 'Nowy cel', exact: true })
+    const mobileBtn = page
+      .getByRole('navigation', { name: 'Twoje cele' })
+      .getByRole('button', { name: 'Dodaj nowy cel' })
     if (await desktopBtn.isVisible()) {
       await desktopBtn.click()
     } else {
