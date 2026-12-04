@@ -1,6 +1,24 @@
-import { CalendarCheck, Check, Flame, PiggyBank, RotateCcw, type LucideIcon } from 'lucide-react'
-import { Badge, Card, IconTile, Overline, ProgressBar, StatTile, cn } from '../ui'
-import { CATEGORY_LABELS, TYPE_LABELS, type Goal } from '../../api/goals'
+import { useState } from 'react'
+import {
+  Archive,
+  CalendarCheck,
+  Check,
+  Flame,
+  Loader2,
+  PiggyBank,
+  RotateCcw,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react'
+import { Badge, Button, Card, IconTile, Overline, ProgressBar, StatTile, cn } from '../ui'
+import { ApiError } from '../../api/client'
+import {
+  CATEGORY_LABELS,
+  TYPE_LABELS,
+  apiDeleteGoal,
+  apiUpdateGoal,
+  type Goal,
+} from '../../api/goals'
 import type { ProgressEntry } from '../../api/progress'
 import {
   addDaysToDay,
@@ -12,11 +30,14 @@ import {
   pluralDays,
   pluralWeeks,
   supportersLabel,
+  weeksWord,
 } from '../../utils/progressFormat'
 
 interface GoalCardProps {
   goal: Goal
   entries: ProgressEntry[]
+  onGoalArchived: (goalId: string) => void
+  onGoalDeleted: (goalId: string) => void
 }
 
 interface StatItem {
@@ -166,7 +187,7 @@ function buildContent(goal: Goal, entries: ProgressEntry[], today: string): Card
         progressLabel: isCompleted ? 'Cel zakończony' : 'Tydzień kończy się w niedzielę',
         defaultHint,
         stats: [
-          { value: String(currentStreak), label: 'tygodnie z rzędu' },
+          { value: String(currentStreak), label: `${weeksWord(currentStreak)} z rzędu` },
           { value: String(longestStreak), label: 'najdłuższa seria' },
           ...supportTile,
         ],
@@ -239,8 +260,14 @@ function WeekStrip({ entries, today }: { entries: ProgressEntry[]; today: string
   )
 }
 
+type ManageAction = 'idle' | 'confirm-archive' | 'confirm-delete'
+
 /** Główna karta celu (Main.dc.html / DesktopGoals.dc.html, z żywymi statystykami US03). */
-export function GoalCard({ goal, entries }: GoalCardProps) {
+export function GoalCard({ goal, entries, onGoalArchived, onGoalDeleted }: GoalCardProps) {
+  const [manageMode, setManageMode] = useState<ManageAction>('idle')
+  const [managing, setManaging] = useState(false)
+  const [manageError, setManageError] = useState<string | null>(null)
+
   const today = getTodayDay()
   const content = buildContent(goal, entries, today)
   const Icon = content.icon
@@ -251,6 +278,40 @@ export function GoalCard({ goal, entries }: GoalCardProps) {
       : goal.isPublic || goal.status === 'completed'
         ? content.defaultHint
         : PRIVATE_HINT
+
+  const handleConfirmArchive = async () => {
+    setManageError(null)
+    setManaging(true)
+    try {
+      await apiUpdateGoal(goal.id, { status: 'archived' })
+      onGoalArchived(goal.id)
+    } catch (err: unknown) {
+      setManageError(
+        err instanceof ApiError && err.message
+          ? err.message
+          : 'Nie udało się zarchiwizować celu. Spróbuj ponownie.'
+      )
+    } finally {
+      setManaging(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    setManageError(null)
+    setManaging(true)
+    try {
+      await apiDeleteGoal(goal.id)
+      onGoalDeleted(goal.id)
+    } catch (err: unknown) {
+      setManageError(
+        err instanceof ApiError && err.message
+          ? err.message
+          : 'Nie udało się usunąć celu. Spróbuj ponownie.'
+      )
+    } finally {
+      setManaging(false)
+    }
+  }
 
   return (
     <Card aria-label="Wybrany cel" className="gap-4">
@@ -305,6 +366,123 @@ export function GoalCard({ goal, entries }: GoalCardProps) {
       </div>
 
       {goal.type === 'daily_streak' && <WeekStrip entries={entries} today={today} />}
+
+      {goal.status !== 'archived' && (
+        <div className="flex flex-col gap-3 border-t border-border pt-3">
+          {manageError && (
+            <p
+              role="alert"
+              className="m-0 rounded-control border border-danger-border bg-danger-soft px-3 py-2 text-small text-danger"
+            >
+              {manageError}
+            </p>
+          )}
+
+          {manageMode === 'idle' && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                variant="ghost"
+                size="md"
+                className="px-2.5 text-small"
+                icon={<Archive size={16} aria-hidden="true" />}
+                onClick={() => {
+                  setManageError(null)
+                  setManageMode('confirm-archive')
+                }}
+              >
+                Zarchiwizuj cel
+              </Button>
+              <Button
+                variant="ghost"
+                size="md"
+                className="px-2.5 text-small text-muted hover:text-danger"
+                icon={<Trash2 size={16} aria-hidden="true" />}
+                onClick={() => {
+                  setManageError(null)
+                  setManageMode('confirm-delete')
+                }}
+              >
+                Usuń cel
+              </Button>
+            </div>
+          )}
+
+          {manageMode === 'confirm-archive' && (
+            <div className="flex flex-col gap-3 rounded-tile bg-surface-2 p-3.5">
+              <p className="m-0 text-small leading-[1.45] text-text-secondary">
+                {goal.status === 'active'
+                  ? 'Zarchiwizowany cel zniknie z listy Twoich celów i zwolni miejsce w limicie aktywnych celów.'
+                  : 'Zarchiwizowany cel zniknie z listy Twoich celów.'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  disabled={managing}
+                  icon={
+                    managing ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Archive size={16} aria-hidden="true" />
+                    )
+                  }
+                  onClick={() => void handleConfirmArchive()}
+                >
+                  {managing ? 'Archiwizowanie…' : 'Tak, zarchiwizuj'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="md"
+                  disabled={managing}
+                  onClick={() => {
+                    setManageError(null)
+                    setManageMode('idle')
+                  }}
+                >
+                  Anuluj
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {manageMode === 'confirm-delete' && (
+            <div className="flex flex-col gap-3 rounded-tile border border-danger-border bg-danger-soft p-3.5">
+              <p className="m-0 text-small leading-[1.45] text-text">
+                Usunięcie celu jest trwałe. Znikną także wszystkie wpisy postępu i powiązane posty w
+                Społeczności.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="danger"
+                  size="md"
+                  disabled={managing}
+                  icon={
+                    managing ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Trash2 size={16} aria-hidden="true" />
+                    )
+                  }
+                  onClick={() => void handleConfirmDelete()}
+                >
+                  {managing ? 'Usuwanie…' : 'Usuń na stałe'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="md"
+                  disabled={managing}
+                  onClick={() => {
+                    setManageError(null)
+                    setManageMode('idle')
+                  }}
+                >
+                  Anuluj
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   )
 }

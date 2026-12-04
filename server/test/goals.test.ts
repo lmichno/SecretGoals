@@ -404,3 +404,49 @@ describe('PATCH /api/goals/:id (US03, decyzja po terminie)', () => {
     expect(bad.body.fields).toEqual({ status: 'Wybierz, co zrobić z celem' })
   })
 })
+
+describe('DELETE /api/goals/:id', () => {
+  it('trwale usuwa cel wraz z wpisami postępu i postami', async () => {
+    const { agent } = await loggedInAgent()
+    const created = await agent.post('/api/goals').send(validGoal)
+    const goalId = created.body.id as string
+    await agent.post(`/api/goals/${goalId}/progress`).send({ note: 'Pierwszy trening' })
+
+    expect(await prisma.progressEntry.count({ where: { goalId } })).toBe(1)
+    expect(await prisma.post.count({ where: { goalId } })).toBeGreaterThan(0)
+
+    const res = await agent.delete(`/api/goals/${goalId}`)
+
+    expect(res.status).toBe(204)
+    expect((await agent.get('/api/goals')).body).toEqual([])
+    expect(await prisma.goal.findUnique({ where: { id: goalId } })).toBeNull()
+    expect(await prisma.progressEntry.count({ where: { goalId } })).toBe(0)
+    expect(await prisma.post.count({ where: { goalId } })).toBe(0)
+  })
+
+  it('usuwa również ukończony cel', async () => {
+    const { agent, goalId } = await goalWithPastDeadline()
+    await agent.patch(`/api/goals/${goalId}`).send({ status: 'completed' })
+
+    const res = await agent.delete(`/api/goals/${goalId}`)
+
+    expect(res.status).toBe(204)
+    expect(await prisma.goal.findUnique({ where: { id: goalId } })).toBeNull()
+  })
+
+  it('cudzy albo nieistniejący cel daje 404, bez logowania 401', async () => {
+    const owner = await loggedInAgent()
+    const created = await owner.agent.post('/api/goals').send(validGoal)
+    const other = await loggedInAgent('inny-delete@secretgoals.pl')
+
+    const foreign = await other.agent.delete(`/api/goals/${created.body.id}`)
+    const missing = await owner.agent.delete('/api/goals/nie-ma-takiego')
+    const unauth = await request(app).delete(`/api/goals/${created.body.id}`)
+
+    expect(foreign.status).toBe(404)
+    expect(foreign.body).toEqual({ error: 'Nie znaleziono celu' })
+    expect(missing.status).toBe(404)
+    expect(unauth.status).toBe(401)
+    expect(await prisma.goal.findUnique({ where: { id: created.body.id } })).not.toBeNull()
+  })
+})

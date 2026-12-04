@@ -58,6 +58,7 @@ export function GoalsPage() {
     deleteEntry,
     undoToastEntry,
     retryToastAction,
+    showNotice,
     dismissToast,
     closeCelebration,
     loadMoreHistory,
@@ -74,6 +75,16 @@ export function GoalsPage() {
   const closeAddModal = () => {
     setIsAddModalOpen(false)
     setAddGoalPrefill(undefined)
+  }
+
+  const onGoalArchived = (goalId: string) => {
+    handleGoalArchived(goalId)
+    showNotice('Cel został zarchiwizowany.')
+  }
+
+  const onGoalDeleted = (goalId: string) => {
+    handleGoalArchived(goalId)
+    showNotice('Cel został trwale usunięty.')
   }
 
   const showNewGoalButton = !loading && (loadFailed || goals.length > 0)
@@ -120,11 +131,17 @@ export function GoalsPage() {
                 key={selectedGoal.id}
                 goal={selectedGoal}
                 onGoalUpdated={handleGoalUpdated}
-                onGoalArchived={handleGoalArchived}
+                onGoalArchived={onGoalArchived}
               />
 
               <div className="grid items-start gap-3.5 lg:grid-cols-2 lg:gap-5">
-                <GoalCard goal={selectedGoal} entries={entries} />
+                <GoalCard
+                  key={selectedGoal.id}
+                  goal={selectedGoal}
+                  entries={entries}
+                  onGoalArchived={onGoalArchived}
+                  onGoalDeleted={onGoalDeleted}
+                />
                 <div className="flex flex-col gap-3.5 lg:gap-5">
                   <TodayProgressCard
                     key={selectedGoal.id}

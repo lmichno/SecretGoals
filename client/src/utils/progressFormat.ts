@@ -91,15 +91,36 @@ export function daysWord(count: number): string {
   return count === 1 ? 'dzień' : 'dni'
 }
 
-/** Odmiana słowa „tydzień” (1 tydzień, 2 tygodnie, 5 tygodni). */
-export function pluralWeeks(count: number): string {
-  if (count === 1) return '1 tydzień'
+/** Sama forma rzeczownika dla „tydzień / tygodnie / tygodni”. */
+export function weeksWord(count: number): string {
+  if (count === 1) return 'tydzień'
   const mod10 = count % 10
   const mod100 = count % 100
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return `${count} tygodnie`
+    return 'tygodnie'
   }
-  return `${count} tygodni`
+  return 'tygodni'
+}
+
+/** Odmiana słowa „tydzień” (1 tydzień, 2 tygodnie, 5 tygodni). */
+export function pluralWeeks(count: number): string {
+  return `${count} ${weeksWord(count)}`
+}
+
+/** Sama forma rzeczownika dla „wpis / wpisy / wpisów”. */
+export function entriesWord(count: number): string {
+  if (count === 1) return 'wpis'
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return 'wpisy'
+  }
+  return 'wpisów'
+}
+
+/** Odmiana słowa „wpis” (1 wpis, 2 wpisy, 5 wpisów). */
+export function pluralEntries(count: number): string {
+  return `${count} ${entriesWord(count)}`
 }
 
 /** Odmiana liczby kibiców na kafelku wsparcia. */

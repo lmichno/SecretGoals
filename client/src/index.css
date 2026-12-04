@@ -142,26 +142,27 @@
   }
 }
 
-/* Stonowane konfetti wyłącznie przy ukończeniu celu (100%, US03) */
+/* Konfetti wyłącznie przy ukończeniu celu (100%, US03) */
 @keyframes sg-confetti-fall {
   0% {
     opacity: 0;
-    transform: translate3d(0, -16px, 0) rotate(0deg);
+    transform: translate3d(0, -24px, 0) rotate(0deg);
   }
-  12% {
-    opacity: 0.85;
+  8% {
+    opacity: 1;
   }
-  85% {
-    opacity: 0.7;
+  82% {
+    opacity: 0.95;
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--sg-drift, 16px), 78vh, 0) rotate(320deg);
+    transform: translate3d(var(--sg-drift, 24px), 105vh, 0) rotate(var(--sg-rot, 540deg));
   }
 }
 
 .sg-confetti-piece {
-  animation: sg-confetti-fall var(--sg-dur, 2.4s) ease-out var(--sg-delay, 0s) 1 forwards;
+  animation: sg-confetti-fall var(--sg-dur, 4.2s) cubic-bezier(0.2, 0.45, 0.35, 1)
+    var(--sg-delay, 0s) 1 forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -30,3 +30,9 @@ export async function updateGoal(req: Request, res: Response) {
   const goal = await goalsService.updateGoal(getAuthUserId(req), String(req.params.id), input)
   res.json(goal)
 }
+
+/** DELETE /api/goals/:id: trwałe usunięcie celu wraz z historią i postami */
+export async function deleteGoal(req: Request, res: Response) {
+  await goalsService.deleteGoal(getAuthUserId(req), String(req.params.id))
+  res.status(204).end()
+}

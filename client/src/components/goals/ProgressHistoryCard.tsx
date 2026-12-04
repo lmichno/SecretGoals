@@ -1,6 +1,11 @@
 import { AlertTriangle, Check, Loader2, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
 import type { EntryKind, ProgressEntry } from '../../api/progress'
-import { formatDayLabel, formatEntrySummary, getTodayDay } from '../../utils/progressFormat'
+import {
+  formatDayLabel,
+  formatEntrySummary,
+  getTodayDay,
+  pluralEntries,
+} from '../../utils/progressFormat'
 import { Badge, Button, Card, IconButton, cn } from '../ui'
 
 interface ProgressHistoryCardProps {
@@ -62,7 +67,7 @@ export function ProgressHistoryCard({
         <h2 className="m-0 font-sans text-body-lg font-semibold">Historia wpisów</h2>
         {!loading && !error && entries.length > 0 && (
           <span className="text-caption text-muted">
-            {nextCursor ? `${entries.length}+ wpisów` : `${entries.length} wpisów`}
+            {nextCursor ? `${entries.length}+ wpisów` : pluralEntries(entries.length)}
           </span>
         )}
       </div>

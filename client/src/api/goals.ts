@@ -99,3 +99,12 @@ export function apiUpdateGoal(id: string, input: UpdateGoalInput): Promise<Goal>
     body: input,
   })
 }
+
+/**
+ * DELETE /api/goals/:id: trwałe usunięcie celu wraz z historią wpisów i postami
+ */
+export function apiDeleteGoal(id: string): Promise<void> {
+  return apiRequest<void>(`/api/goals/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}

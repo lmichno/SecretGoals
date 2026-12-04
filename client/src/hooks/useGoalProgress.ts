@@ -99,6 +99,7 @@ export interface UseGoalProgressResult {
   deleteEntry: (entryId: string, goalIdOverride?: string) => Promise<boolean>
   undoToastEntry: () => Promise<void>
   retryToastAction: () => Promise<void>
+  showNotice: (message: string) => void
   dismissToast: () => void
   closeCelebration: () => void
   loadMoreHistory: () => Promise<void>
@@ -136,6 +137,13 @@ export function useGoalProgress(
   const dismissToast = useCallback(() => {
     setToast(null)
   }, [])
+
+  const showNotice = useCallback(
+    (message: string) => {
+      showToast({ type: 'success', message })
+    },
+    [showToast]
+  )
 
   const closeCelebration = useCallback(() => {
     setCelebration(null)
@@ -403,6 +411,7 @@ export function useGoalProgress(
     deleteEntry,
     undoToastEntry,
     retryToastAction,
+    showNotice,
     dismissToast,
     closeCelebration,
     loadMoreHistory,

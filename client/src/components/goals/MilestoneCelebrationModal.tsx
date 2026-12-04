@@ -18,156 +18,38 @@ interface ConfettiPiece {
   delay: string
   duration: string
   drift: string
+  rotation: string
   toneClass: string
   sizeClass: string
 }
 
-const CONFETTI_PIECES: ConfettiPiece[] = [
-  {
-    left: '7%',
-    delay: '0s',
-    duration: '2.2s',
-    drift: '14px',
-    toneClass: 'bg-accent',
-    sizeClass: 'h-2.5 w-1.5',
-  },
-  {
-    left: '13%',
-    delay: '0.18s',
-    duration: '2.5s',
-    drift: '-18px',
-    toneClass: 'bg-accent-light',
-    sizeClass: 'h-2 w-2',
-  },
-  {
-    left: '19%',
-    delay: '0.06s',
-    duration: '2.3s',
-    drift: '12px',
-    toneClass: 'bg-support',
-    sizeClass: 'h-2.5 w-1.5',
-  },
-  {
-    left: '25%',
-    delay: '0.28s',
-    duration: '2.6s',
-    drift: '-10px',
-    toneClass: 'bg-text-secondary',
-    sizeClass: 'h-1.5 w-2.5',
-  },
-  {
-    left: '31%',
-    delay: '0.12s',
-    duration: '2.4s',
-    drift: '20px',
-    toneClass: 'bg-accent',
-    sizeClass: 'h-2 w-2',
-  },
-  {
-    left: '37%',
-    delay: '0.34s',
-    duration: '2.2s',
-    drift: '-14px',
-    toneClass: 'bg-accent-lighter',
-    sizeClass: 'h-2.5 w-1.5',
-  },
-  {
-    left: '43%',
-    delay: '0.08s',
-    duration: '2.7s',
-    drift: '8px',
-    toneClass: 'bg-support',
-    sizeClass: 'h-2 w-2',
-  },
-  {
-    left: '49%',
-    delay: '0.22s',
-    duration: '2.3s',
-    drift: '-22px',
-    toneClass: 'bg-accent',
-    sizeClass: 'h-1.5 w-2.5',
-  },
-  {
-    left: '55%',
-    delay: '0.04s',
-    duration: '2.5s',
-    drift: '16px',
-    toneClass: 'bg-accent-light',
-    sizeClass: 'h-2.5 w-1.5',
-  },
-  {
-    left: '61%',
-    delay: '0.3s',
-    duration: '2.4s',
-    drift: '-12px',
-    toneClass: 'bg-text-secondary',
-    sizeClass: 'h-2 w-2',
-  },
-  {
-    left: '67%',
-    delay: '0.14s',
-    duration: '2.6s',
-    drift: '18px',
-    toneClass: 'bg-accent',
-    sizeClass: 'h-2.5 w-1.5',
-  },
-  {
-    left: '73%',
-    delay: '0.26s',
-    duration: '2.2s',
-    drift: '-16px',
-    toneClass: 'bg-support',
-    sizeClass: 'h-1.5 w-2.5',
-  },
-  {
-    left: '79%',
-    delay: '0.1s',
-    duration: '2.5s',
-    drift: '10px',
-    toneClass: 'bg-accent-light',
-    sizeClass: 'h-2 w-2',
-  },
-  {
-    left: '85%',
-    delay: '0.32s',
-    duration: '2.4s',
-    drift: '-18px',
-    toneClass: 'bg-accent',
-    sizeClass: 'h-2.5 w-1.5',
-  },
-  {
-    left: '91%',
-    delay: '0.16s',
-    duration: '2.7s',
-    drift: '-12px',
-    toneClass: 'bg-support',
-    sizeClass: 'h-2 w-2',
-  },
-  {
-    left: '22%',
-    delay: '0.45s',
-    duration: '2.3s',
-    drift: '16px',
-    toneClass: 'bg-accent-lighter',
-    sizeClass: 'h-2 w-2',
-  },
-  {
-    left: '46%',
-    delay: '0.42s',
-    duration: '2.5s',
-    drift: '-14px',
-    toneClass: 'bg-accent',
-    sizeClass: 'h-2.5 w-1.5',
-  },
-  {
-    left: '69%',
-    delay: '0.48s',
-    duration: '2.4s',
-    drift: '12px',
-    toneClass: 'bg-text-secondary',
-    sizeClass: 'h-1.5 w-2.5',
-  },
-]
+const CONFETTI_TONES = [
+  'bg-accent',
+  'bg-accent-light',
+  'bg-accent-lighter',
+  'bg-support',
+  'bg-text',
+] as const
+
+const CONFETTI_SIZES = ['h-4 w-2', 'h-3 w-3', 'h-2 w-4', 'h-3.5 w-2', 'h-2.5 w-3.5'] as const
+
+const CONFETTI_PIECES: ConfettiPiece[] = Array.from({ length: 42 }, (_, idx) => {
+  const wave = idx < 24 ? 0 : 0.75
+  const leftPct = 2 + ((idx * 37) % 95)
+  const delaySec = wave + ((idx * 13) % 10) * 0.08
+  const durSec = 3.5 + ((idx * 7) % 8) * 0.2
+  const driftPx = (idx % 2 === 0 ? 1 : -1) * (16 + ((idx * 11) % 36))
+  const rotDeg = (idx % 2 === 0 ? 1 : -1) * (420 + ((idx * 53) % 240))
+  return {
+    left: `${leftPct}%`,
+    delay: `${delaySec.toFixed(2)}s`,
+    duration: `${durSec.toFixed(2)}s`,
+    drift: `${driftPx}px`,
+    rotation: `${rotDeg}deg`,
+    toneClass: CONFETTI_TONES[idx % CONFETTI_TONES.length],
+    sizeClass: CONFETTI_SIZES[idx % CONFETTI_SIZES.length],
+  }
+})
 
 function buildAmbitiousTarget(goal: Goal): number | null {
   if (goal.type === 'amount' && goal.targetValue) {
@@ -184,20 +66,21 @@ function buildAmbitiousTarget(goal: Goal): number | null {
 
 function SubtleConfetti() {
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[60] overflow-hidden">
       {CONFETTI_PIECES.map((piece, idx) => {
         const style = {
           left: piece.left,
           '--sg-delay': piece.delay,
           '--sg-dur': piece.duration,
           '--sg-drift': piece.drift,
+          '--sg-rot': piece.rotation,
         } as CSSProperties
         return (
           <span
             key={idx}
             style={style}
             className={cn(
-              'sg-confetti-piece absolute top-0 rounded-[2px] opacity-0',
+              'sg-confetti-piece absolute top-0 rounded-[3px] opacity-0',
               piece.toneClass,
               piece.sizeClass
             )}
@@ -329,7 +212,6 @@ function MilestoneCelebrationDialog({
 
   return (
     <>
-      {isCompleted && <SubtleConfetti />}
       <dialog
         open
         aria-modal="true"
@@ -455,6 +337,7 @@ function MilestoneCelebrationDialog({
           </Button>
         </div>
       </dialog>
+      {isCompleted && <SubtleConfetti />}
     </>
   )
 }
