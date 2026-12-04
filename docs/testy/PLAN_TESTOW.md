@@ -28,7 +28,7 @@ bezpieczeństwo poza tym, co wynika z kryteriów US01 (np. pentesty), dostępno�
 | --- | --- | --- | --- | --- |
 | Jednostkowe | czyste funkcje i pojedyncze moduły bez bazy i HTTP | Vitest, `vi.mock` | `server/test/unit/` | zrobione: 133 testy |
 | Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 93 testy (US01, US02, US03, health) |
-| Wydajnościowe | czas odpowiedzi i odsetek błędów API pod obciążeniem | k6 | `server/perf/` (plan) | zaplanowane |
+| Wydajnościowe | czas odpowiedzi, odsetek błędów i skalowanie z rozmiarem danych pod obciążeniem | k6 | `server/perf/` | zrobione: 7 scenariuszy ([wyniki](WYNIKI_WYDAJNOSCI.md)) |
 | Akceptacyjne (UAT przez UI) | scenariusze z kryteriów akceptacji w przeglądarce, telefon i komputer | Playwright + sesja z osobami spoza zespołu | `e2e/` (plan) | zaplanowane |
 
 Uruchamianie (w `server/`): `npm test` (wszystko), `npm run test:unit`, `npm run test:api`,
@@ -89,29 +89,35 @@ Pliki działają po kolei, bo dzielą jedną bazę.
 trzy razy ponawiał zapis i kończył błędem 500. Zmieniliśmy obsługę tak, żeby po P2002 sprawdzała
 w bazie, czy e-mail jest już zajęty.
 
-## 5. Testy wydajnościowe (plan)
+## 5. Testy wydajnościowe
 
-**Cel:** sprawdzić, czy API odpowiada szybko przy obciążeniu typowym dla projektu studenckiego
-i znaleźć wąskie gardło, zanim pojawią się feed i komentarze (US03–US04).
+**Cel:** sprawdzić, czy API odpowiada szybko przy obciążeniu typowym dla projektu studenckiego,
+zbadać wpływ rozmiaru danych (liczba wpisów postępu na konto) i znaleźć wąskie gardła przed
+wdrożeniem feedu i komentarzy (US04–US05).
+
+**Stan:** wdrożone w `server/perf/` (`npm run perf` / `npm run perf:smoke`). Szczegółowy raport
+z pełnego przebiegu (04.12.2026) znajduje się w [WYNIKI_WYDAJNOSCI.md](WYNIKI_WYDAJNOSCI.md).
 
 **Narzędzie:** k6 (scenariusze w JavaScript, progi `thresholds` przerywają test, raport z
 percentylami). Alternatywa: autocannon, prostszy, ale bez scenariuszy z logowaniem i progów.
 
 **Środowisko:** zbudowany serwer (`npm run build`, `node dist/index.js`) z `NODE_ENV=production`,
-osobna baza `perf.db` wypełniona `seed.ts` (kilkaset kont i celów), pomiar na tym samym komputerze,
-na którym działa serwer (bez wpływu sieci).
+osobna baza `perf.db` wypełniona `server/perf/seedPerf.ts` (293 konta, 910 celów, 24 050 wpisów),
+pomiar lokalny (`http://127.0.0.1:5050`, bez wpływu sieci).
 
-| Scenariusz | Obciążenie | Kryterium zaliczenia |
-| --- | --- | --- |
-| `GET /api/health` (punkt odniesienia) | 50 wirtualnych użytkowników, 1 min | p95 < 50 ms, błędy < 1% |
-| `GET /api/goals` zalogowanego użytkownika | 20 VU, 1 min | p95 < 200 ms, błędy < 1% |
-| `POST /api/goals` + `GET /api/goals` | 10 VU, 1 min | p95 < 300 ms, błędy < 1% |
-| `POST /api/auth/login` | 10 VU, 1 min | p95 < 500 ms, błędy < 1% |
-| Rampa do załamania (`GET /api/goals`) | 10 → 200 VU w 3 min | zapisujemy liczbę VU, przy której p95 przekracza 1 s |
+| Scenariusz | Obciążenie | Kryterium zaliczenia | Wynik (04.12.2026) |
+| --- | --- | --- | --- |
+| `GET /api/health` (punkt odniesienia) | 50 VU, 1 min | p95 < 50 ms, błędy < 1% | **PASS** (p95 = 10,1 ms, 10 922 RPS) |
+| `GET /api/goals` zalogowanego użytkownika | 20 VU, 1 min | p95 < 200 ms, błędy < 1% | **PASS** (p95 = 48,9 ms, 483 RPS) |
+| `POST /api/goals` + `GET /api/goals` (+ `DELETE`) | 10 VU, 1 min | p95 < 300 ms, błędy < 1% | **PASS** (p95 = 59,6 ms, 177 RPS) |
+| `POST /api/auth/login` | 10 VU, 1 min | p95 < 500 ms, błędy < 1% | **FAIL** (p95 = 912,4 ms, 0% błędów – kompromis bcrypt) |
+| Przepływ US03 (`POST/GET/DELETE /progress`) | 10 VU, 1 min | zapis < 300 ms, odczyt < 200 ms | **PASS** (p95 = 63,3 ms, 211 RPS) |
+| Rozmiar danych (`data-volume`: S / M / L) | 10 VU × 30 s / profil | S < 200 ms, M < 300 ms, L < 500 ms | **PASS** (S: 61,8 ms, M: 76,0 ms, L: 250,4 ms) |
+| Rampa do załamania (`GET /api/goals`) | 10 → 200 VU w 3 min | liczba VU dla p95 > 1 s | **PASS** (do 200 VU p95 = 419,0 ms, 0% błędów) |
 
-Spodziewamy się, że najwolniejsze będzie logowanie: bcrypt z kosztem 10 celowo zajmuje procesor
-(ADR-008). Jeśli próg nie przejdzie, opiszemy to jako świadomy kompromis bezpieczeństwa, a nie
-obniżymy kosztu. Drugim możliwym gardłem jest zapis do SQLite (jeden zapis naraz).
+Zgodnie z przewidywaniami najwolniejsze okazało się logowanie: `bcryptjs` z kosztem 10 celowo
+zajmuje procesor (ADR-008) – utrzymujemy ten koszt jako świadomy kompromis bezpieczeństwa.
+Drugim zaobserwowanym gardłem są piki `p99` (0,67–1,25 s) przy równoległym zapisie do SQLite.
 
 ## 6. Testy akceptacyjne przez UI (plan)
 
