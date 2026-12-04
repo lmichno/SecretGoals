@@ -53,3 +53,9 @@ server/coverage/
 # Tymczasowe pliki i surowe wyniki testów wydajnościowych k6
 server/perf/.perf-manifest.json
 server/perf/results/
+
+# Raporty i artefakty testów E2E (Playwright)
+e2e/playwright-report/
+e2e/test-results/
+playwright-report/
+test-results/

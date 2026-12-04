@@ -1,0 +1,62 @@
+import { randomUUID } from 'node:crypto'
+import { expect, type Page } from '@playwright/test'
+
+/** Format generowanego aliasu: PrzymiotnikRzeczownikLiczba (polskie litery + cyfry). */
+export const ALIAS_PATTERN = /^[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+\d+$/
+
+export interface TestCredentials {
+  email: string
+  password: string
+}
+
+export function createTestCredentials(prefix = 'uat'): TestCredentials {
+  const token = randomUUID().slice(0, 8)
+  return {
+    email: `${prefix}.${token}@secretgoals.test`,
+    password: 'SecretGoal123!',
+  }
+}
+
+/**
+ * Rejestruje nowego użytkownika przez formularz UI i zwraca przypisany anonimowy alias.
+ */
+export async function registerViaUi(page: Page, credentials: TestCredentials): Promise<string> {
+  await page.goto('/cele')
+
+  await page.getByRole('tab', { name: 'Rejestracja' }).click()
+  await page.locator('#auth-email').fill(credentials.email)
+  await page.locator('#auth-password').fill(credentials.password)
+  await page.locator('#auth-password-repeat').fill(credentials.password)
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Załóż konto' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Witaj w Secret Goals' })).toBeVisible()
+
+  const aliasLocator = page
+    .locator('div', { hasText: 'Tylko to widzą inni. E-mail zostaje u nas.' })
+    .locator('span.font-bold')
+    .first()
+  const alias = (await aliasLocator.textContent())?.trim() ?? ''
+
+  expect(alias).toMatch(ALIAS_PATTERN)
+  return alias
+}
+
+/**
+ * Loguje istniejącego użytkownika przez formularz UI.
+ */
+export async function loginViaUi(page: Page, credentials: TestCredentials): Promise<void> {
+  await page.goto('/cele')
+  await page.getByRole('tab', { name: 'Logowanie' }).click()
+  await page.locator('#auth-email').fill(credentials.email)
+  await page.locator('#auth-password').fill(credentials.password)
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+}
+
+/**
+ * Nawiguje do pozycji w widocznym pasku nawigacji (pasek boczny na desktopie / dolna nawigacja na mobile).
+ */
+export async function navigateToSection(page: Page, section: 'Cele' | 'Profil'): Promise<void> {
+  const visibleNav = page.locator('nav[aria-label="Główna nawigacja"]:visible')
+  await visibleNav.getByRole('link', { name: section }).click()
+}

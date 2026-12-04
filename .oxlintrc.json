@@ -29,7 +29,14 @@
     ],
     "typescript/no-explicit-any": "error"
   },
-  "ignorePatterns": ["**/node_modules/**", "**/dist/**", "**/generated/**", "docs/**"],
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/generated/**",
+    "docs/**",
+    "e2e/playwright-report/**",
+    "e2e/test-results/**"
+  ],
   "overrides": [
     {
       "files": ["client/**/*.{ts,tsx}"],
