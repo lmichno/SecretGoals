@@ -4,8 +4,9 @@ Autorzy: Łukasz Michno, Aleksandra Nowak · wersja z 29.11.2026
 
 Dokument opisuje, jak testujemy aplikację na czterech poziomach: jednostkowym, komponentowym
 (integracyjnym API), wydajnościowym i akceptacyjnym (UAT przez interfejs). Dla każdego poziomu
-podajemy zakres, narzędzia, kryteria zaliczenia i stan prac. Poziomy jednostkowy i komponentowy
-działają w repozytorium, a wydajnościowy i UAT przygotujemy na prezentację (13.12.2026).
+podajemy zakres, narzędzia, kryteria zaliczenia i stan prac. Poziomy jednostkowy, komponentowy,
+wydajnościowy oraz automatyczna część UAT (Playwright) działają w repozytorium; na prezentację
+(13.12.2026) pozostaje przeprowadzenie ręcznej sesji UAT z osobami spoza zespołu.
 
 ## 1. Zakres
 
@@ -29,10 +30,11 @@ bezpieczeństwo poza tym, co wynika z kryteriów US01 (np. pentesty), dostępno�
 | Jednostkowe | czyste funkcje i pojedyncze moduły bez bazy i HTTP | Vitest, `vi.mock` | `server/test/unit/` | zrobione: 133 testy |
 | Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 93 testy (US01, US02, US03, health) |
 | Wydajnościowe | czas odpowiedzi, odsetek błędów i skalowanie z rozmiarem danych pod obciążeniem | k6 | `server/perf/` | zrobione: 7 scenariuszy ([wyniki](WYNIKI_WYDAJNOSCI.md)) |
-| Akceptacyjne (UAT przez UI) | scenariusze z kryteriów akceptacji w przeglądarce, telefon i komputer | Playwright + sesja z osobami spoza zespołu | `e2e/` (plan) | zaplanowane |
+| Akceptacyjne (UAT przez UI) | pełny scenariusz biznesowy oraz kryteria akceptacji US01–US03 w przeglądarce (telefon i komputer) | Playwright + sesja z osobami spoza zespołu | `e2e/` | automatyczne zrobione: 15 scenariuszy × 2 rozdzielczości = 30 testów ([wyniki](WYNIKI_UAT.md)); sesja ręczna zaplanowana |
 
-Uruchamianie (w `server/`): `npm test` (wszystko), `npm run test:unit`, `npm run test:api`,
-`npm run test:coverage` (z raportem pokrycia w `server/coverage/`).
+Uruchamianie:
+- w `server/`: `npm test` (wszystko), `npm run test:unit`, `npm run test:api`, `npm run test:coverage` (z raportem pokrycia w `server/coverage/`),
+- w katalogu głównym: `npm run test:e2e` (Playwright na `mobile` i `desktop`), `npm run test:e2e:mobile`, `npm run test:e2e:desktop`, `npm run test:e2e:ui`.
 
 ## 3. Testy jednostkowe
 
@@ -119,33 +121,42 @@ Zgodnie z przewidywaniami najwolniejsze okazało się logowanie: `bcryptjs` z ko
 zajmuje procesor (ADR-008) – utrzymujemy ten koszt jako świadomy kompromis bezpieczeństwa.
 Drugim zaobserwowanym gardłem są piki `p99` (0,67–1,25 s) przy równoległym zapisie do SQLite.
 
-## 6. Testy akceptacyjne przez UI (plan)
+## 6. Testy akceptacyjne przez UI
 
-**Cel:** potwierdzić, że historie US01 i US02 działają z punktu widzenia użytkownika, w
-przeglądarce, na telefonie i komputerze.
+**Cel:** potwierdzić, że historie **US01, US02 i US03** oraz pełny przepływ biznesowy działają
+z punktu widzenia użytkownika, w prawdziwej przeglądarce, na telefonie (`375×812`) i komputerze
+(`1440×900`).
 
-**Część automatyczna: Playwright.** Testy E2E uruchamiają klienta (Vite) i serwer na bazie
-testowej, a każdy scenariusz z kryteriów akceptacji przechodzą w dwóch rozdzielczościach
-(375×812 i 1440×900). Wybraliśmy Playwright, bo sam uruchamia serwery (`webServer`), ma emulację
-urządzeń i nagrywa ślad przy błędzie. Alternatywa: Cypress, ale gorzej obsługuje kilka kart i
-emulację telefonu.
+**Stan części automatycznej:** wdrożone w `e2e/` (`npm run test:e2e`). Szczegółowy raport z pełnego
+uruchomienia (04.12.2026) znajduje się w [WYNIKI_UAT.md](WYNIKI_UAT.md).
 
-| Scenariusz | Kroki | Oczekiwany wynik |
-| --- | --- | --- |
-| US01 sc. 1 | rejestracja poprawnym e-mailem i hasłem | ekran powitalny z aliasem, sesja zostaje po odświeżeniu |
-| US01: błędy | zajęty e-mail, za krótkie hasło | komunikat pod polem, brak przejścia dalej |
-| US01 sc. 2 | podgląd danych innego użytkownika (gdy powstanie profil publiczny) | widoczny alias, brak e-maila w treści strony |
-| US01: wylogowanie | wyloguj, wejdź na `/cele` | przekierowanie do logowania |
-| US02 sc. 1 | dodanie celu z nazwą, opisem, terminem i widocznością | cel na liście „Moje cele” |
-| US02 sc. 2 | zapis bez nazwy | komunikat „Podaj nazwę celu”, formularz otwarty, cel niezapisany |
-| US02: limit | szósty aktywny cel | komunikat o limicie 5 celów |
+**Część automatyczna: Playwright.** Konfiguracja (`playwright.config.ts`) uruchamia przez
+`webServer` odizolowany backend Express (`127.0.0.1:5055`) na świeżej bazie `server/prisma/e2e.db`
+(tworzonej z migracji przez `e2e/startServer.mjs`, bez naruszania `dev.db` i `test.db`) oraz klienta
+Vite (`127.0.0.1:5175`). Każdy scenariusz przechodzi w dwóch projektach: `mobile` (`375×812`,
+`isMobile: true`, `hasTouch: true`) i `desktop` (`1440×900`). Przy błędzie zapisywane są ślad
+(`trace`), zrzut ekranu i nagranie wideo, a raport HTML trafia do `e2e/playwright-report/`.
+
+| Plik / Scenariusz | Kroki | Oczekiwany wynik | Wynik (04.12.2026) |
+| --- | --- | --- | --- |
+| `business-journey.spec.ts` (pełny cykl E2E) | rejestracja z podglądem aliasu → powitanie i `reload` → seria dzienna z notatką i cofnięciem → cel kwotowy (kamień milowy 50% + „Pochwal się” + ukończenie 100%) → licznik tygodniowy prywatny (`+1`/`−`) → archiwizacja i usunięcie → `/profil`, wylogowanie i ponowne logowanie | pełny cykl biznesowy US01–US03 działa spójnie i utrwala dane w bazie | **PASS** (mobile + desktop) |
+| `us01-auth.spec.ts`: US01 sc. 1 | rejestracja poprawnym e-mailem i hasłem | ekran powitalny z aliasem, sesja zostaje po odświeżeniu | **PASS** (mobile + desktop) |
+| `us01-auth.spec.ts`: US01 błędy | niepoprawne pola rejestracji, zajęty e-mail (także wielkie litery), złe dane logowania | komunikaty pod polami / alert 401, brak przejścia dalej | **PASS** (mobile + desktop) |
+| `us01-auth.spec.ts`: US01 sc. 2 (bieżący UI) | sprawdzenie `/cele` i `/profil` po zalogowaniu *(pełny podgląd profilu innej osoby dojdzie z US04–US05)* | widoczny anonimowy alias, brak adresu e-mail w treści strony | **PASS** (mobile + desktop) |
+| `us01-auth.spec.ts`: US01 wylogowanie | wylogowanie z `/profil`, wejście na `/cele` | wyświetlenie ekranu logowania, brak dostępu do celów | **PASS** (mobile + desktop) |
+| `us02-goals.spec.ts`: US02 sc. 1 | dodanie celu z nazwą, opisem, kategorią, terminem i widocznością | cel na liście „Twoje cele” (również po `reload`) | **PASS** (mobile + desktop) |
+| `us02-goals.spec.ts`: US02 sc. 2 i walidacja | zapis bez nazwy, kwota `0`, licznik tygodniowy `9` | komunikat „Podaj nazwę celu” / walidacja pola, modal otwarty, cel niezapisany | **PASS** (mobile + desktop) |
+| `us02-goals.spec.ts`: US02 limit | 5 aktywnych celów → próba dodania 6. → archiwizacja jednego → ponowne dodanie | komunikat o limicie 5 aktywnych celów; po archiwizacji 6. cel się zapisuje | **PASS** (mobile + desktop) |
+| `us03-progress.spec.ts`: seria dzienna i notatki | potknięcie z notatką, blokada duplikatu, usunięcie z historii, zaliczenie dnia | aktualizacja serii, blokada ponownego zapisu tego samego dnia, spójna historia | **PASS** (mobile + desktop) |
+| `us03-progress.spec.ts`: cel kwotowy 100% i cofanie | walidacja własnej kwoty (`0`), wpłata 100%, cofnięcie wpłaty z historii | automatyczne ukończenie celu (modal „Cel osiągnięty”), cofnięcie otwiera cel ponownie | **PASS** (mobile + desktop) |
+| `us03-progress.spec.ts`: backfill i termin | uzupełnienie zapomnianego dnia („Wczoraj”), baner po minięciu terminu (`DeadlineBanner`) | uzupełnienie zwiększa serię; przedłużenie lub zakończenie zamyka baner terminu | **PASS** (mobile + desktop) |
 
 **Część ręczna: sesja UAT.** 3–5 osób spoza zespołu dostaje zadania z map podróży użytkownika
 (`docs/user_journey`) bez instrukcji obsługi. Zapisujemy, czy zadanie się udało, ile trwało i gdzie
 osoba się zawahała. Wyniki porównamy z punktami bólu z map podróży.
 
-**Kryterium zaliczenia:** wszystkie scenariusze Playwright przechodzą w obu rozdzielczościach,
-a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
+**Kryterium zaliczenia:** wszystkie scenariusze Playwright przechodzą w obu rozdzielczościach
+(**spełnione: 30/30 PASS**), a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
 
 ## 7. Kryteria wejścia i wyjścia
 
@@ -163,6 +174,7 @@ a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
 | Termin | Zakres |
 | --- | --- |
 | zajęcia 8 (sprawozdanie) | plan testów, testy jednostkowe, rozszerzone testy US01, raport pokrycia, poprawka błędu z równoczesną rejestracją |
-| do prezentacji (13.12.2026) | skrypty k6 i wyniki pomiarów, testy Playwright dla US01 i US02, sesja UAT z 3–5 osobami, podsumowanie wyników |
+| 4.12.2026 | testy wydajnościowe k6 ([WYNIKI_WYDAJNOSCI.md](WYNIKI_WYDAJNOSCI.md)) oraz automatyczne testy UAT Playwright dla US01–US03 ([WYNIKI_UAT.md](WYNIKI_UAT.md)) |
+| do prezentacji (13.12.2026) | sesja ręczna UAT z 3–5 osobami spoza zespołu i podsumowanie obserwacji |
 | 3.12.2026 | testy jednostkowe i komponentowe US03 (reguły z ADR-019) |
 | później | testy dla US04–US05, uruchamianie testów w CI przy każdym PR |
