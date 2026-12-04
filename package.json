@@ -20,6 +20,8 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix client",
     "test": "npm run test --prefix server",
+    "perf": "npm run perf --prefix server",
+    "perf:smoke": "npm run perf:smoke --prefix server",
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "prepare": "husky"
   },

@@ -18,6 +18,8 @@ dist-ssr/
 server/src/generated/
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
 dev.db
 dev.db-journal
 
@@ -47,3 +49,7 @@ server/src/generated/
 
 # Raport pokrycia testów (npm run test:coverage)
 server/coverage/
+
+# Tymczasowe pliki i surowe wyniki testów wydajnościowych k6
+server/perf/.perf-manifest.json
+server/perf/results/
