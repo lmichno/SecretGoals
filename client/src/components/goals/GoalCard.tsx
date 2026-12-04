@@ -315,16 +315,18 @@ export function GoalCard({ goal, entries, onGoalArchived, onGoalDeleted }: GoalC
 
   return (
     <Card aria-label="Wybrany cel" className="gap-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Overline>
             {CATEGORY_LABELS[goal.category]} · {TYPE_LABELS[goal.type]}
           </Overline>
-          <h2 className="m-0 font-display text-heading font-bold break-words lg:text-heading-lg">
+          <h2 className="m-0 font-display text-heading font-bold break-words [overflow-wrap:anywhere] lg:text-heading-lg">
             {goal.title}
           </h2>
           {goal.description && (
-            <p className="m-0 text-small leading-[1.45] text-muted">{goal.description}</p>
+            <p className="m-0 text-small leading-[1.45] break-words [overflow-wrap:anywhere] text-muted">
+              {goal.description}
+            </p>
           )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">

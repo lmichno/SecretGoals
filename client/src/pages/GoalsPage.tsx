@@ -90,7 +90,7 @@ export function GoalsPage() {
   const showNewGoalButton = !loading && (loadFailed || goals.length > 0)
 
   return (
-    <main className="flex flex-col gap-3.5 px-5 pt-[18px] pb-6 lg:gap-6 lg:px-[clamp(16px,4vw,48px)] lg:pt-8 lg:pb-12">
+    <main className="flex min-w-0 flex-col gap-3.5 px-5 pt-[18px] pb-6 lg:gap-6 lg:px-[clamp(16px,4vw,48px)] lg:pt-8 lg:pb-12">
       <MobileHeader alias={user.alias} />
 
       {/* Tytuł widoczny od lg; na telefonie makieta zaczyna się od nagłówka z aliasem. */}
@@ -134,7 +134,7 @@ export function GoalsPage() {
                 onGoalArchived={onGoalArchived}
               />
 
-              <div className="grid items-start gap-3.5 lg:grid-cols-2 lg:gap-5">
+              <div className="grid min-w-0 grid-cols-1 items-start gap-3.5 lg:grid-cols-2 lg:gap-5">
                 <GoalCard
                   key={selectedGoal.id}
                   goal={selectedGoal}
@@ -142,7 +142,7 @@ export function GoalsPage() {
                   onGoalArchived={onGoalArchived}
                   onGoalDeleted={onGoalDeleted}
                 />
-                <div className="flex flex-col gap-3.5 lg:gap-5">
+                <div className="flex min-w-0 flex-col gap-3.5 lg:gap-5">
                   <TodayProgressCard
                     key={selectedGoal.id}
                     goal={selectedGoal}

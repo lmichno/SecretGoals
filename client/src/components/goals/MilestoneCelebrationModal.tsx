@@ -245,7 +245,7 @@ function MilestoneCelebrationDialog({
             </IconButton>
           </div>
 
-          <p className="m-0 text-body leading-[1.5] text-text-secondary">
+          <p className="m-0 text-body leading-[1.5] break-words [overflow-wrap:anywhere] text-text-secondary">
             {milestoneBody(event.key, goal)}
           </p>
 

@@ -95,7 +95,7 @@ export function ProgressHistoryCard({
         </p>
       ) : (
         <>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
             {entries.map((entry) => {
               const dayLabel = formatDayLabel(entry.day, today)
               const isDeleting = deletingEntryId === entry.id
@@ -103,7 +103,7 @@ export function ProgressHistoryCard({
               return (
                 <li
                   key={entry.id}
-                  className="flex items-start justify-between gap-3 rounded-tile bg-surface-2 px-3.5 py-3"
+                  className="flex min-w-0 items-start justify-between gap-3 rounded-tile bg-surface-2 px-3.5 py-3"
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <EntryIcon kind={entry.kind} />
@@ -120,7 +120,7 @@ export function ProgressHistoryCard({
                         )}
                       </div>
                       {entry.note && (
-                        <p className="m-0 text-small leading-[1.45] break-words whitespace-pre-wrap text-text-secondary">
+                        <p className="m-0 text-small leading-[1.45] break-words [overflow-wrap:anywhere] whitespace-pre-wrap text-text-secondary">
                           {entry.note}
                         </p>
                       )}

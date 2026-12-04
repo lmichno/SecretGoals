@@ -11,7 +11,7 @@ export function Card({ as: Tag = 'section', className, ...rest }: CardProps) {
   return (
     <Tag
       className={cn(
-        'flex flex-col gap-4 rounded-card border border-border bg-surface p-5',
+        'flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface p-5',
         className
       )}
       {...rest}
