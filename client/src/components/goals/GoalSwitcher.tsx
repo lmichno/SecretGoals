@@ -49,7 +49,7 @@ export function GoalSwitcher({
           onClick={() => onSelectGoal(g.id)}
           title={g.title}
         >
-          <span className="max-w-[140px] truncate lg:max-w-[200px]">{g.title}</span>
+          <span className="block max-w-[140px] truncate lg:max-w-[200px]">{g.title}</span>
         </GoalPill>
       ))}
 

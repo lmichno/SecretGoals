@@ -1,6 +1,6 @@
 # Plan testów SecretGoals
 
-Autorzy: Łukasz Michno, Aleksandra Nowak · wersja z 29.11.2026
+Autorzy: Łukasz Michno, Aleksandra Nowak · wersja z 05.12.2026
 
 Dokument opisuje, jak testujemy aplikację na czterech poziomach: jednostkowym, komponentowym
 (integracyjnym API), wydajnościowym i akceptacyjnym (UAT przez interfejs). Dla każdego poziomu
@@ -13,7 +13,8 @@ wydajnościowy oraz automatyczna część UAT (Playwright) działają w repozyto
 Testujemy to, co jest już zaimplementowane:
 
 - **US01** rejestracja, logowanie, anonimowy alias, sesja w ciasteczku `sg_token` (JWT, httpOnly),
-- **US02** dodawanie celu i lista celów (`POST/GET /api/goals`, `GET /api/goals/:id`),
+- **US02** dodawanie celu, lista celów i trwałe usuwanie celu (`POST/GET /api/goals`,
+  `GET/DELETE /api/goals/:id`, ADR-020),
 - **US03** aktualizowanie postępów: zapis, uzupełnianie dni, cofanie, historia, statystyki celu,
   kamienie milowe, decyzja po terminie (`/api/goals/:id/progress`, `PATCH /api/goals/:id`,
   `PATCH /api/posts/:id`, reguły w ADR-019),
@@ -28,7 +29,7 @@ bezpieczeństwo poza tym, co wynika z kryteriów US01 (np. pentesty), dostępno�
 | Poziom | Co sprawdza | Narzędzia | Gdzie | Stan |
 | --- | --- | --- | --- | --- |
 | Jednostkowe | czyste funkcje i pojedyncze moduły bez bazy i HTTP | Vitest, `vi.mock` | `server/test/unit/` | zrobione: 133 testy |
-| Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 93 testy (US01, US02, US03, health) |
+| Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 102 testy (US01, US02, US03, health) |
 | Wydajnościowe | czas odpowiedzi, odsetek błędów i skalowanie z rozmiarem danych pod obciążeniem | k6 | `server/perf/` | zrobione: 7 scenariuszy ([wyniki](WYNIKI_WYDAJNOSCI.md)) |
 | Akceptacyjne (UAT przez UI) | pełny scenariusz biznesowy oraz kryteria akceptacji US01–US03 w przeglądarce (telefon i komputer) | Playwright + sesja z osobami spoza zespołu | `e2e/` | automatyczne zrobione: 15 scenariuszy × 2 rozdzielczości = 30 testów ([wyniki](WYNIKI_UAT.md)); sesja ręczna zaplanowana |
 
@@ -80,6 +81,7 @@ Pliki działają po kolei, bo dzielą jedną bazę.
 | US01 sc. 2: prywatność | odpowiedzi nie zawierają `passwordHash`; e-mail dostaje tylko sam właściciel konta (rejestracja, logowanie, `/api/auth/me`); profilu publicznego jeszcze nie ma, więc pełny scenariusz sprawdzimy w UAT |
 | US01: sesja | ciasteczko `sg_token`: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=604800`, bez `Secure` poza produkcją; ten sam komunikat 401 dla złego e-maila i hasła; `/me` bez tokenu, ze sfałszowanym tokenem i po usunięciu konta (401 i wyczyszczone ciasteczko); wylogowanie |
 | US02 sc. 1 i 2 | zapis celu i post w feedzie tylko dla celu publicznego, brak nazwy → 400 bez zapisu, walidacja typu, kwoty, terminu i widoczności, limit 5 aktywnych celów, właściciel z tokenu, cudzy cel → 404 |
+| US02 / ADR-020: usuwanie celu | trwałe usunięcie celu (`DELETE /api/goals/:id`) z wpisami postępu, postami oraz kaskadowo cudzymi komentarzami i wsparciem, usuwanie celu ukończonego i zarchiwizowanego, równoczesne podwójne usunięcie (`204` i `404`), cudzy lub nieistniejący cel → 404, bez logowania → 401 |
 | US03 sc. 1: zapis postępu | zaliczenie dnia i odświeżone statystyki, 409 przy drugim zapisie dnia, dwa równoczesne kliknięcia → jeden wpis, kilka treningów dziennie, kamień milowy z postem powiązanym z wpisem, cel prywatny bez postów, cel kwotowy kończy się sam na 100% (też przy groszach), próg raz na cel, cudzy cel → 404 |
 | US03 sc. 2: notatka | notatka prywatna domyślnie, meldunek po „Pokaż notatkę kibicom” tylko w celu publicznym, notatka przy kamieniu milowym w tym samym poście, historia z notatkami stronami po 30 |
 | US03: cofanie i termin | cofnięcie usuwa wpis i posty, cofnięcie wpłaty otwiera cel ukończony automatycznie (ręcznie zakończony zostaje), cel zarchiwizowany → 409, cudzy wpis → 404; minięty termin w statystykach, przedłużenie, ręczne zakończenie bez posta, archiwizacja; tekst „Pochwal się” na poście kamienia milowego |

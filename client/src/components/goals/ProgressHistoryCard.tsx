@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AlertTriangle, Check, Loader2, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
 import type { EntryKind, ProgressEntry } from '../../api/progress'
 import {
@@ -59,7 +60,15 @@ export function ProgressHistoryCard({
   onLoadMore,
   onRetry,
 }: ProgressHistoryCardProps) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const today = getTodayDay()
+
+  const handleConfirmDelete = async (entryId: string) => {
+    const deleted = await onDeleteEntry(entryId)
+    if (deleted) {
+      setConfirmDeleteId((current) => (current === entryId ? null : current))
+    }
+  }
 
   return (
     <Card aria-label="Historia postępów" className="gap-3.5 px-5 py-[18px]">
@@ -99,47 +108,80 @@ export function ProgressHistoryCard({
             {entries.map((entry) => {
               const dayLabel = formatDayLabel(entry.day, today)
               const isDeleting = deletingEntryId === entry.id
+              const isConfirming = confirmDeleteId === entry.id
 
               return (
                 <li
                   key={entry.id}
-                  className="flex min-w-0 items-start justify-between gap-3 rounded-tile bg-surface-2 px-3.5 py-3"
+                  className="flex min-w-0 flex-col gap-3 rounded-tile bg-surface-2 px-3.5 py-3"
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <EntryIcon kind={entry.kind} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-ui font-semibold text-text">
-                          {formatEntrySummary(entry)}
-                        </span>
-                        <span className="text-caption text-muted">{dayLabel}</span>
-                        {entry.isShared && (
-                          <Badge tone="accent-soft" className="text-tiny">
-                            Widoczne dla kibiców
-                          </Badge>
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <EntryIcon kind={entry.kind} />
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-ui font-semibold text-text">
+                            {formatEntrySummary(entry)}
+                          </span>
+                          <span className="text-caption text-muted">{dayLabel}</span>
+                          {entry.isShared && (
+                            <Badge tone="accent-soft" className="text-tiny">
+                              Widoczne dla kibiców
+                            </Badge>
+                          )}
+                        </div>
+                        {entry.note && (
+                          <p className="m-0 text-small leading-[1.45] break-words [overflow-wrap:anywhere] whitespace-pre-wrap text-text-secondary">
+                            {entry.note}
+                          </p>
                         )}
                       </div>
-                      {entry.note && (
-                        <p className="m-0 text-small leading-[1.45] break-words [overflow-wrap:anywhere] whitespace-pre-wrap text-text-secondary">
-                          {entry.note}
-                        </p>
-                      )}
                     </div>
+
+                    {canDelete && !isConfirming && (
+                      <IconButton
+                        label={`Usuń wpis: ${formatEntrySummary(entry)} (${dayLabel})`}
+                        disabled={submitting}
+                        className="border-transparent bg-transparent text-muted hover:border-danger-border hover:text-danger"
+                        onClick={() => setConfirmDeleteId(entry.id)}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </IconButton>
+                    )}
                   </div>
 
-                  {canDelete && (
-                    <IconButton
-                      label={`Usuń wpis: ${formatEntrySummary(entry)} (${dayLabel})`}
-                      disabled={submitting}
-                      className="border-transparent bg-transparent text-muted hover:border-danger-border hover:text-danger"
-                      onClick={() => void onDeleteEntry(entry.id)}
-                    >
-                      {isDeleting ? (
-                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                      ) : (
-                        <Trash2 size={16} aria-hidden="true" />
-                      )}
-                    </IconButton>
+                  {canDelete && isConfirming && (
+                    <div className="flex flex-col gap-3 rounded-tile border border-danger-border bg-danger-soft p-3.5">
+                      <p className="m-0 text-small leading-[1.45] text-text">
+                        Usunąć ten wpis? Statystyki celu zostaną przeliczone, a powiązane posty w
+                        Społeczności znikną.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="danger"
+                          size="md"
+                          disabled={submitting}
+                          icon={
+                            isDeleting ? (
+                              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Trash2 size={16} aria-hidden="true" />
+                            )
+                          }
+                          onClick={() => void handleConfirmDelete(entry.id)}
+                        >
+                          {isDeleting ? 'Usuwanie…' : 'Usuń wpis'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="md"
+                          disabled={submitting}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Anuluj
+                        </Button>
+                      </div>
+                    </div>
                   )}
                 </li>
               )

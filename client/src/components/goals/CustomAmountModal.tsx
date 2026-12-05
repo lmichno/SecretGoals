@@ -3,7 +3,7 @@ import { Loader2, Plus, X } from 'lucide-react'
 import { ApiError } from '../../api/client'
 import type { Goal } from '../../api/goals'
 import { AMOUNT_MAX, NOTE_MAX_LENGTH, type AddProgressInput } from '../../api/progress'
-import type { SubmitProgressResult } from '../../hooks/useGoalProgress'
+import type { SubmitProgressOptions, SubmitProgressResult } from '../../hooks/useGoalProgress'
 import { formatPln } from '../../utils/progressFormat'
 import { Button, IconButton, Overline, TextArea, TextField } from '../ui'
 
@@ -13,7 +13,10 @@ interface CustomAmountModalProps {
   initialShareNote: boolean
   submitting: boolean
   onClose: () => void
-  onSubmit: (input: AddProgressInput) => Promise<SubmitProgressResult>
+  onSubmit: (
+    input: AddProgressInput,
+    options?: SubmitProgressOptions
+  ) => Promise<SubmitProgressResult>
   onSuccess: () => void
 }
 
@@ -102,12 +105,15 @@ export function CustomAmountModal({
     if (hasError) return
 
     const roundedAmount = Math.round(parsed * 100) / 100
-    const result = await onSubmit({
-      kind: 'deposit',
-      amount: roundedAmount,
-      note: trimmedNote || null,
-      shareNote: goal.isPublic && shareNote && trimmedNote.length > 0,
-    })
+    const result = await onSubmit(
+      {
+        kind: 'deposit',
+        amount: roundedAmount,
+        note: trimmedNote || null,
+        shareNote: goal.isPublic && shareNote && trimmedNote.length > 0,
+      },
+      { handledFields: ['amount', 'note'] }
+    )
 
     if (result.ok) {
       onSuccess()
@@ -126,11 +132,11 @@ export function CustomAmountModal({
       open
       aria-modal="true"
       aria-labelledby="custom-amount-title"
-      className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center border-none bg-overlay p-0 text-text sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 m-0 flex h-dvh max-h-none w-full max-w-full items-end justify-center overflow-hidden border-none bg-overlay p-0 text-text sm:items-center sm:p-4"
     >
-      <div className="flex max-h-full w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-sheet border-t border-border bg-surface p-5 pb-7 sm:max-h-[90vh] sm:rounded-sheet sm:border sm:p-7">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex max-h-full w-full min-w-0 max-w-full flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-t-sheet border-t border-border bg-surface p-5 pb-7 sm:max-h-[90vh] sm:max-w-lg sm:rounded-sheet sm:border sm:p-7">
+        <div className="flex min-w-0 shrink-0 items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
             <Overline accent className="truncate">
               {goal.title}
             </Overline>

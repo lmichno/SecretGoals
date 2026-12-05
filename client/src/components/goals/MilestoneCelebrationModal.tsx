@@ -216,19 +216,19 @@ function MilestoneCelebrationDialog({
         open
         aria-modal="true"
         aria-labelledby="milestone-celebration-title"
-        className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center border-none bg-overlay p-0 text-text sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 m-0 flex h-dvh max-h-none w-full max-w-full items-end justify-center overflow-hidden border-none bg-overlay p-0 text-text sm:items-center sm:p-4"
       >
-        <div className="flex max-h-full w-full max-w-lg flex-col gap-5 overflow-y-auto rounded-t-sheet border-t border-border bg-surface p-5 pb-7 sm:max-h-[90vh] sm:rounded-sheet sm:border sm:p-7">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3.5">
+        <div className="flex max-h-full w-full min-w-0 max-w-full flex-col gap-5 overflow-x-hidden overflow-y-auto rounded-t-sheet border-t border-border bg-surface p-5 pb-7 sm:max-h-[90vh] sm:max-w-lg sm:rounded-sheet sm:border sm:p-7">
+          <div className="flex min-w-0 shrink-0 items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3.5">
               <IconTile size="lg">
                 {isCompleted ? <Award size={28} /> : <Sparkles size={26} />}
               </IconTile>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <Overline accent>{isCompleted ? '100% · Cel ukończony' : 'Kamień milowy'}</Overline>
                 <h2
                   id="milestone-celebration-title"
-                  className="m-0 font-display text-heading font-bold text-text"
+                  className="m-0 font-display text-heading font-bold break-words text-text"
                 >
                   {milestoneHeadline(event.key)}
                 </h2>
@@ -245,7 +245,7 @@ function MilestoneCelebrationDialog({
             </IconButton>
           </div>
 
-          <p className="m-0 text-body leading-[1.5] break-words [overflow-wrap:anywhere] text-text-secondary">
+          <p className="m-0 shrink-0 text-body leading-[1.5] break-words [overflow-wrap:anywhere] text-text-secondary">
             {milestoneBody(event.key, goal)}
           </p>
 
@@ -253,7 +253,7 @@ function MilestoneCelebrationDialog({
             <form
               onSubmit={handleSaveShare}
               noValidate
-              className="flex flex-col gap-3 rounded-tile border border-border bg-surface-2 p-4"
+              className="flex min-w-0 shrink-0 flex-col gap-3 rounded-tile border border-border bg-surface-2 p-4"
             >
               <TextArea
                 label="Pochwal się społeczności"
@@ -304,7 +304,7 @@ function MilestoneCelebrationDialog({
           )}
 
           {isCompleted && (
-            <div className="flex flex-col gap-2.5 rounded-tile border border-border bg-surface-2 p-4">
+            <div className="flex min-w-0 shrink-0 flex-col gap-2.5 rounded-tile border border-border bg-surface-2 p-4">
               <span className="text-ui font-semibold text-text">Co dalej?</span>
               <p className="m-0 text-small leading-[1.45] text-muted">
                 Możesz od razu wyznaczyć kolejny cel z wypełnionym formularzem.
@@ -330,6 +330,7 @@ function MilestoneCelebrationDialog({
             variant={postId || isCompleted ? 'outline' : 'primary'}
             size="lg"
             block
+            className="shrink-0"
             disabled={saving}
             onClick={onClose}
           >

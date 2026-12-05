@@ -177,7 +177,6 @@ export async function updateGoal(
  * Cudzy albo nieistniejący cel daje 404 (ADR-008).
  */
 export async function deleteGoal(userId: string, goalId: string): Promise<void> {
-  const goal = await prisma.goal.findFirst({ where: { id: goalId, userId }, select: { id: true } })
-  if (!goal) throw new HttpError(404, 'Nie znaleziono celu')
-  await prisma.goal.delete({ where: { id: goalId } })
+  const { count } = await prisma.goal.deleteMany({ where: { id: goalId, userId } })
+  if (count === 0) throw new HttpError(404, 'Nie znaleziono celu')
 }

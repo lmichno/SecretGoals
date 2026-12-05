@@ -3,7 +3,7 @@ import { Check, CheckCircle2, Loader2, Plus, RotateCcw } from 'lucide-react'
 import { ApiError } from '../../api/client'
 import type { Goal } from '../../api/goals'
 import { NOTE_MAX_LENGTH, type AddProgressInput, type EntryKind } from '../../api/progress'
-import type { SubmitProgressResult } from '../../hooks/useGoalProgress'
+import type { SubmitProgressOptions, SubmitProgressResult } from '../../hooks/useGoalProgress'
 import { formatBackfillDayPrompt, getTodayDay } from '../../utils/progressFormat'
 import { Button, Card, TextArea } from '../ui'
 import { CustomAmountModal } from './CustomAmountModal'
@@ -13,7 +13,10 @@ interface TodayProgressCardProps {
   submitting: boolean
   todayEntryKind: EntryKind | null
   latestThisWeekSessionId: string | null
-  onSubmitProgress: (input: AddProgressInput) => Promise<SubmitProgressResult>
+  onSubmitProgress: (
+    input: AddProgressInput,
+    options?: SubmitProgressOptions
+  ) => Promise<SubmitProgressResult>
   onDeleteEntry: (entryId: string) => Promise<boolean>
   onAddNewGoal: () => void
 }
@@ -50,11 +53,14 @@ export function TodayProgressCard({
       return
     }
 
-    const result = await onSubmitProgress({
-      ...base,
-      note: trimmed || null,
-      shareNote: goal.isPublic && shareNote && trimmed.length > 0,
-    })
+    const result = await onSubmitProgress(
+      {
+        ...base,
+        note: trimmed || null,
+        shareNote: goal.isPublic && shareNote && trimmed.length > 0,
+      },
+      { handledFields: ['note'] }
+    )
 
     if (result.ok) {
       resetNoteForm()
@@ -207,7 +213,7 @@ export function TodayProgressCard({
       )}
 
       {goal.type === 'amount' && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
             disabled={submitting}

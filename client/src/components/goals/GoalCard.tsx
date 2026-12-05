@@ -339,15 +339,22 @@ export function GoalCard({ goal, entries, onGoalArchived, onGoalDeleted }: GoalC
         </div>
       </div>
 
-      <div className="flex items-center gap-3.5">
+      <div className="flex min-w-0 items-center gap-3.5">
         <IconTile size="xl">
           <Icon size={30} />
         </IconTile>
-        <div className="flex min-w-0 flex-col">
-          <span className="font-display text-stat font-extrabold tabular-nums lg:text-stat-lg">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span
+            className={cn(
+              'font-display font-extrabold break-words tabular-nums',
+              content.big.length > 8
+                ? 'text-[clamp(26px,7.5vw,44px)] leading-[1.02] lg:text-[clamp(32px,3.2vw,52px)]'
+                : 'text-stat lg:text-stat-lg'
+            )}
+          >
             {content.big}
           </span>
-          <span className="mt-1 text-ui text-muted">
+          <span className="mt-1 text-ui break-words text-muted">
             {content.bigLabel}
             {content.backfillNote && (
               <span className="text-accent-light"> · {content.backfillNote}</span>
@@ -361,7 +368,12 @@ export function GoalCard({ goal, entries, onGoalArchived, onGoalDeleted }: GoalC
         {hint && <span className="text-caption leading-[1.4] text-muted">{hint}</span>}
       </div>
 
-      <div className={cn('grid gap-2', content.stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+      <div
+        className={cn(
+          'grid min-w-0 gap-2',
+          content.stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'
+        )}
+      >
         {content.stats.map((stat) => (
           <StatTile key={stat.label} value={stat.value} label={stat.label} tone={stat.tone} />
         ))}

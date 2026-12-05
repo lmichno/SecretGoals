@@ -406,14 +406,22 @@ describe('PATCH /api/goals/:id (US03, decyzja po terminie)', () => {
 })
 
 describe('DELETE /api/goals/:id', () => {
-  it('trwale usuwa cel wraz z wpisami postępu i postami', async () => {
+  it('trwale usuwa cel wraz z wpisami postępu, postami oraz cudzymi komentarzami i wsparciem', async () => {
     const { agent } = await loggedInAgent()
+    const supporter = await loggedInAgent('kibic-delete@secretgoals.pl')
     const created = await agent.post('/api/goals').send(validGoal)
     const goalId = created.body.id as string
     await agent.post(`/api/goals/${goalId}/progress`).send({ note: 'Pierwszy trening' })
+    const post = await prisma.post.findFirstOrThrow({ where: { goalId } })
+    await prisma.comment.create({
+      data: { postId: post.id, authorId: supporter.userId, content: 'Trzymam kciuki!' },
+    })
+    await prisma.support.create({ data: { postId: post.id, userId: supporter.userId } })
 
     expect(await prisma.progressEntry.count({ where: { goalId } })).toBe(1)
     expect(await prisma.post.count({ where: { goalId } })).toBeGreaterThan(0)
+    expect(await prisma.comment.count({ where: { postId: post.id } })).toBe(1)
+    expect(await prisma.support.count({ where: { postId: post.id } })).toBe(1)
 
     const res = await agent.delete(`/api/goals/${goalId}`)
 
@@ -422,6 +430,8 @@ describe('DELETE /api/goals/:id', () => {
     expect(await prisma.goal.findUnique({ where: { id: goalId } })).toBeNull()
     expect(await prisma.progressEntry.count({ where: { goalId } })).toBe(0)
     expect(await prisma.post.count({ where: { goalId } })).toBe(0)
+    expect(await prisma.comment.count({ where: { postId: post.id } })).toBe(0)
+    expect(await prisma.support.count({ where: { postId: post.id } })).toBe(0)
   })
 
   it('usuwa również ukończony cel', async () => {
@@ -431,6 +441,30 @@ describe('DELETE /api/goals/:id', () => {
     const res = await agent.delete(`/api/goals/${goalId}`)
 
     expect(res.status).toBe(204)
+    expect(await prisma.goal.findUnique({ where: { id: goalId } })).toBeNull()
+  })
+
+  it('usuwa również zarchiwizowany cel', async () => {
+    const { agent, goalId } = await goalWithPastDeadline()
+    await agent.patch(`/api/goals/${goalId}`).send({ status: 'archived' })
+
+    const res = await agent.delete(`/api/goals/${goalId}`)
+
+    expect(res.status).toBe(204)
+    expect(await prisma.goal.findUnique({ where: { id: goalId } })).toBeNull()
+  })
+
+  it('równoczesne podwójne usunięcie zwraca 204 i 404 zamiast błędu serwera', async () => {
+    const { agent } = await loggedInAgent()
+    const created = await agent.post('/api/goals').send(validGoal)
+    const goalId = created.body.id as string
+
+    const [first, second] = await Promise.all([
+      agent.delete(`/api/goals/${goalId}`),
+      agent.delete(`/api/goals/${goalId}`),
+    ])
+
+    expect(new Set([first.status, second.status])).toEqual(new Set([204, 404]))
     expect(await prisma.goal.findUnique({ where: { id: goalId } })).toBeNull()
   })
 

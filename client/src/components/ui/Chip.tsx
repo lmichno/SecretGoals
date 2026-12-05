@@ -14,7 +14,7 @@ export function GoalPill({ selected, badge, className, children, ...rest }: Goal
       type="button"
       aria-pressed={selected}
       className={cn(
-        'flex h-11 shrink-0 items-center gap-2 rounded-control border px-3.5 text-ui cursor-pointer',
+        'flex h-11 max-w-full shrink-0 items-center gap-2 rounded-control border px-3.5 text-ui cursor-pointer',
         selected
           ? 'border-accent bg-accent-subtle font-semibold text-text'
           : 'border-border bg-surface font-medium text-text-secondary',
@@ -22,8 +22,12 @@ export function GoalPill({ selected, badge, className, children, ...rest }: Goal
       )}
       {...rest}
     >
-      <span>{children}</span>
-      {badge !== undefined && <Badge tone={selected ? 'accent' : 'neutral'}>{badge}</Badge>}
+      <span className="min-w-0">{children}</span>
+      {badge !== undefined && (
+        <Badge tone={selected ? 'accent' : 'neutral'} className="shrink-0">
+          {badge}
+        </Badge>
+      )}
     </button>
   )
 }
