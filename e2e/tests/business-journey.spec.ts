@@ -38,11 +38,7 @@ test.describe('Pełny scenariusz biznesowy UAT (US01 → US02 → US03 → Profi
     await test.step('2. Ekran powitalny, przypisany alias, prywatność i trwałość sesji (US01)', async () => {
       await expect(page.getByRole('heading', { name: 'Witaj w Secret Goals' })).toBeVisible()
 
-      const aliasText = await page
-        .locator('div', { hasText: 'Tylko to widzą inni. E-mail zostaje u nas.' })
-        .locator('span.font-bold')
-        .first()
-        .textContent()
+      const aliasText = await page.getByTestId('user-alias').textContent()
       assignedAlias = aliasText?.trim() ?? ''
 
       expect(assignedAlias).toMatch(ALIAS_PATTERN)

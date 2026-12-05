@@ -4,9 +4,10 @@
  */
 import { check } from 'k6'
 import http from 'k6/http'
-import { BASE_URL, IS_SMOKE } from './common.js'
+import type { Options } from 'k6/options'
+import { BASE_URL, IS_SMOKE } from './common.ts'
 
-export const options = {
+export const options: Options = {
   vus: IS_SMOKE ? 10 : 50,
   duration: IS_SMOKE ? '10s' : '60s',
   thresholds: {

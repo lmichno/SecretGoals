@@ -2,13 +2,18 @@
  * Scenariusz 2: GET /api/goals zalogowanego użytkownika (odczyt listy celów + liczenie statystyk).
  * Plan testów: 20 VU przez 1 min, kryteria: p95 < 200 ms, błędy < 1%.
  */
-import { check } from 'k6'
+import { check, type JSONObject } from 'k6'
 import http from 'k6/http'
-import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.js'
+import type { Options } from 'k6/options'
+import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.ts'
 
 const VUS = IS_SMOKE ? 5 : 20
 
-export const options = {
+interface SetupData {
+  cookies: string[]
+}
+
+export const options: Options = {
   vus: VUS,
   duration: IS_SMOKE ? '10s' : '60s',
   setupTimeout: '60s',
@@ -19,19 +24,26 @@ export const options = {
   },
 }
 
-export function setup() {
+export function setup(): SetupData {
   const cookies = manifest.poolUsers.slice(0, VUS).map((email) => loginAndGetCookie(email))
   return { cookies }
 }
 
-export default function (data) {
-  const cookie = data.cookies[(__VU - 1) % data.cookies.length]
+export default function (data: SetupData) {
+  const cookie = data.cookies[(__VU - 1) % data.cookies.length]!
   const res = http.get(`${BASE_URL}/api/goals`, authParams(cookie, { endpoint: 'goals_list' }))
   check(res, {
     'goals list status 200': (r) => r.status === 200,
     'goals list non-empty array': (r) => {
       const body = r.json()
-      return Array.isArray(body) && body.length > 0 && body[0].stats !== undefined
+      if (!Array.isArray(body) || body.length === 0) return false
+      const first = body[0]
+      return (
+        typeof first === 'object' &&
+        first !== null &&
+        !Array.isArray(first) &&
+        (first as JSONObject).stats !== undefined
+      )
     },
   })
 }

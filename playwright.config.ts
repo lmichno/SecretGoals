@@ -46,7 +46,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node e2e/startServer.mjs',
+      command: 'npx --prefix server tsx e2e/startServer.ts',
       url: `http://127.0.0.1:${API_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,

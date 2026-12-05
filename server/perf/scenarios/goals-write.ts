@@ -6,11 +6,16 @@
  */
 import { check } from 'k6'
 import http from 'k6/http'
-import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.js'
+import type { Options } from 'k6/options'
+import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.ts'
 
 const VUS = IS_SMOKE ? 3 : 10
 
-export const options = {
+interface SetupData {
+  cookies: string[]
+}
+
+export const options: Options = {
   vus: VUS,
   duration: IS_SMOKE ? '10s' : '60s',
   setupTimeout: '60s',
@@ -23,13 +28,13 @@ export const options = {
   },
 }
 
-export function setup() {
+export function setup(): SetupData {
   const cookies = manifest.writerUsers.slice(0, VUS).map((email) => loginAndGetCookie(email))
   return { cookies }
 }
 
-export default function (data) {
-  const cookie = data.cookies[(__VU - 1) % data.cookies.length]
+export default function (data: SetupData) {
+  const cookie = data.cookies[(__VU - 1) % data.cookies.length]!
   const payload = JSON.stringify({
     title: `Cel perf VU${__VU}-${__ITER}`,
     description: 'Cel utworzony w scenariuszu obciążeniowym zapisu.',
@@ -54,7 +59,7 @@ export default function (data) {
   })
 
   if (createdOk) {
-    const goalId = createRes.json('id')
+    const goalId = String(createRes.json('id'))
     const delRes = http.del(
       `${BASE_URL}/api/goals/${goalId}`,
       null,

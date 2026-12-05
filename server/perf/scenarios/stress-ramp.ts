@@ -7,7 +7,12 @@ import { check } from 'k6'
 import exec from 'k6/execution'
 import http from 'k6/http'
 import { Trend } from 'k6/metrics'
-import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.js'
+import type { Options } from 'k6/options'
+import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.ts'
+
+interface SetupData {
+  cookies: string[]
+}
 
 const band1 = new Trend('ramp_vu_001_050_ms', true)
 const band2 = new Trend('ramp_vu_051_100_ms', true)
@@ -15,7 +20,7 @@ const band3 = new Trend('ramp_vu_101_150_ms', true)
 const band4 = new Trend('ramp_vu_151_200_ms', true)
 const vuOver1000Ms = new Trend('ramp_over_1000ms_vu')
 
-export const options = {
+export const options: Options = {
   setupTimeout: '90s',
   stages: IS_SMOKE
     ? [
@@ -37,14 +42,14 @@ export const options = {
   },
 }
 
-export function setup() {
+export function setup(): SetupData {
   const count = IS_SMOKE ? 10 : 50
   const cookies = manifest.poolUsers.slice(0, count).map((email) => loginAndGetCookie(email))
   return { cookies }
 }
 
-export default function (data) {
-  const cookie = data.cookies[(__VU - 1) % data.cookies.length]
+export default function (data: SetupData) {
+  const cookie = data.cookies[(__VU - 1) % data.cookies.length]!
   const res = http.get(`${BASE_URL}/api/goals`, authParams(cookie, { endpoint: 'goals_stress' }))
 
   check(res, {

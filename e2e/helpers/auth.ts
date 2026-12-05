@@ -32,10 +32,7 @@ export async function registerViaUi(page: Page, credentials: TestCredentials): P
 
   await expect(page.getByRole('heading', { name: 'Witaj w Secret Goals' })).toBeVisible()
 
-  const aliasLocator = page
-    .locator('div', { hasText: 'Tylko to widzą inni. E-mail zostaje u nas.' })
-    .locator('span.font-bold')
-    .first()
+  const aliasLocator = page.getByTestId('user-alias')
   const alias = (await aliasLocator.textContent())?.trim() ?? ''
 
   expect(alias).toMatch(ALIAS_PATTERN)

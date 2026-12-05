@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createTestCredentials, registerViaUi } from '../helpers/auth'
-import { getTodayWarsaw, shiftDay } from '../helpers/db'
+import { formatTargetDatePl, getTodayWarsaw, shiftDay } from '../helpers/db'
 import {
   createGoalViaUi,
   fillAndSubmitGoalModal,
@@ -30,7 +30,7 @@ test.describe('US02 – Dodawanie celów, walidacja i limit aktywnych celów', (
     await expect(goalCard).toContainText('Codziennie 20 minut słówek i słuchania.')
     await expect(goalCard).toContainText('Kariera')
     await expect(goalCard).toContainText('Prywatny')
-    await expect(goalCard).toContainText('Termin:')
+    await expect(goalCard).toContainText(`Termin: ${formatTargetDatePl(deadline)}.`)
 
     // Cel zostaje na liście po odświeżeniu strony
     await page.reload()

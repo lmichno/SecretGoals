@@ -19,19 +19,14 @@ export interface CreateGoalOptions {
  */
 export async function openAddGoalModal(page: Page): Promise<void> {
   const firstGoalBtn = page.getByRole('button', { name: 'Dodaj pierwszy cel' })
-  if (await firstGoalBtn.isVisible()) {
-    await firstGoalBtn.click()
-  } else {
-    const desktopBtn = page.getByRole('button', { name: 'Nowy cel', exact: true })
-    const mobileBtn = page
-      .getByRole('navigation', { name: 'Twoje cele' })
-      .getByRole('button', { name: 'Dodaj nowy cel' })
-    if (await desktopBtn.isVisible()) {
-      await desktopBtn.click()
-    } else {
-      await mobileBtn.click()
-    }
-  }
+  const desktopBtn = page.getByRole('button', { name: 'Nowy cel', exact: true })
+  const mobileBtn = page
+    .getByRole('navigation', { name: 'Twoje cele' })
+    .getByRole('button', { name: 'Dodaj nowy cel' })
+
+  const trigger = firstGoalBtn.or(desktopBtn).or(mobileBtn).filter({ visible: true })
+  await expect(trigger).toBeVisible()
+  await trigger.click()
 
   await expect(page.getByRole('dialog', { name: 'Nowy cel' })).toBeVisible()
 }

@@ -7,15 +7,26 @@
  */
 import { check } from 'k6'
 import http from 'k6/http'
-import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.js'
+import type { Options } from 'k6/options'
+import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.ts'
 
 const VUS = IS_SMOKE ? 3 : 10
 
-export const options = {
+interface ProgressAccount {
+  goalId: string
+  cookie: string
+}
+
+interface SetupData {
+  accounts: ProgressAccount[]
+}
+
+export const options: Options = {
   vus: VUS,
   duration: IS_SMOKE ? '10s' : '60s',
   setupTimeout: '60s',
   thresholds: {
+    'http_req_duration{phase:measure}': ['p(95)<300'],
     'http_req_duration{endpoint:progress_add}': ['p(95)<300'],
     'http_req_duration{endpoint:progress_list}': ['p(95)<200'],
     'http_req_duration{endpoint:progress_delete}': ['p(95)<300'],
@@ -24,7 +35,7 @@ export const options = {
   },
 }
 
-export function setup() {
+export function setup(): SetupData {
   const accounts = manifest.progressUsers.slice(0, VUS).map((item) => ({
     goalId: item.goalId,
     cookie: loginAndGetCookie(item.email),
@@ -32,8 +43,8 @@ export function setup() {
   return { accounts }
 }
 
-export default function (data) {
-  const { goalId, cookie } = data.accounts[(__VU - 1) % data.accounts.length]
+export default function (data: SetupData) {
+  const { goalId, cookie } = data.accounts[(__VU - 1) % data.accounts.length]!
 
   const addRes = http.post(
     `${BASE_URL}/api/goals/${goalId}/progress`,
@@ -57,11 +68,14 @@ export default function (data) {
   )
   check(page1Res, {
     'list progress page 1 status 200': (r) => r.status === 200,
-    'list progress returns 30 items': (r) => Array.isArray(r.json('items')),
+    'list progress returns 30 items': (r) => {
+      const items = r.json('items')
+      return Array.isArray(items) && items.length === 30
+    },
   })
 
   const nextCursor = page1Res.status === 200 ? page1Res.json('nextCursor') : null
-  if (nextCursor) {
+  if (typeof nextCursor === 'string' && nextCursor.length > 0) {
     const page2Res = http.get(
       `${BASE_URL}/api/goals/${goalId}/progress?cursor=${encodeURIComponent(nextCursor)}`,
       authParams(cookie, { endpoint: 'progress_list' })
@@ -72,7 +86,7 @@ export default function (data) {
   }
 
   if (addedOk) {
-    const entryId = addRes.json('entry.id')
+    const entryId = String(addRes.json('entry.id'))
     const delRes = http.del(
       `${BASE_URL}/api/goals/${goalId}/progress/${entryId}`,
       null,

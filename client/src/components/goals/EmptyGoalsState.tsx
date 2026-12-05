@@ -37,7 +37,9 @@ export function EmptyGoalsState({ alias, onAddGoal, onExplore }: EmptyGoalsState
           {initials}
         </div>
         <div className="flex flex-col gap-0.5">
-          <span className="text-label-lg font-bold text-text">{alias}</span>
+          <span data-testid="user-alias" className="text-label-lg font-bold text-text">
+            {alias}
+          </span>
           <span className="text-caption text-muted">
             Tylko to widzą inni. E-mail zostaje u nas.
           </span>

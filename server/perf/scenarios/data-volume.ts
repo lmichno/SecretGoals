@@ -9,7 +9,8 @@
 import { check } from 'k6'
 import http from 'k6/http'
 import { Trend } from 'k6/metrics'
-import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.js'
+import type { Options } from 'k6/options'
+import { authParams, BASE_URL, IS_SMOKE, loginAndGetCookie, manifest } from './common.ts'
 
 const STAGE_VUS = IS_SMOKE ? 3 : 10
 const STAGE_DURATION = IS_SMOKE ? '8s' : '30s'
@@ -18,7 +19,16 @@ const START_LARGE = IS_SMOKE ? '20s' : '64s'
 
 const MAX_NOTE_500 = 'A'.repeat(500)
 
-const trends = {
+type ProfileName = 'small' | 'medium' | 'large'
+
+interface VolumeAccount {
+  goalId: string
+  cookie: string
+}
+
+type SetupData = Record<ProfileName, VolumeAccount>
+
+const trends: Record<ProfileName, { goals: Trend; progressRead: Trend; progressWrite: Trend }> = {
   small: {
     goals: new Trend('vol_small_goals_ms', true),
     progressRead: new Trend('vol_small_progress_read_ms', true),
@@ -36,7 +46,7 @@ const trends = {
   },
 }
 
-export const options = {
+export const options: Options = {
   setupTimeout: '60s',
   scenarios: {
     volume_small: {
@@ -62,6 +72,7 @@ export const options = {
     },
   },
   thresholds: {
+    'http_req_duration{phase:measure}': ['p(95)<500'],
     vol_small_goals_ms: ['p(95)<200'],
     vol_medium_goals_ms: ['p(95)<300'],
     vol_large_goals_ms: ['p(95)<500'],
@@ -70,7 +81,7 @@ export const options = {
   },
 }
 
-export function setup() {
+export function setup(): SetupData {
   const { small, medium, large } = manifest.volumeProfiles
   return {
     small: { goalId: small.goalId, cookie: loginAndGetCookie(small.email) },
@@ -79,7 +90,7 @@ export function setup() {
   }
 }
 
-function measureProfile(profileName, account) {
+function measureProfile(profileName: ProfileName, account: VolumeAccount) {
   const { goalId, cookie } = account
   const metricSet = trends[profileName]
 
@@ -91,7 +102,10 @@ function measureProfile(profileName, account) {
   metricSet.goals.add(goalsRes.timings.duration)
   check(goalsRes, {
     [`[${profileName}] goals status 200`]: (r) => r.status === 200,
-    [`[${profileName}] returns 5 goals`]: (r) => Array.isArray(r.json()) && r.json().length === 5,
+    [`[${profileName}] returns 5 goals`]: (r) => {
+      const body = r.json()
+      return Array.isArray(body) && body.length === 5
+    },
   })
 
   // 2. Odczyt pierwszej strony historii (kursor 30 elementów — sprawdzamy stałość kosztu)
@@ -121,7 +135,7 @@ function measureProfile(profileName, account) {
   })
 
   if (addedOk) {
-    const entryId = addRes.json('entry.id')
+    const entryId = String(addRes.json('entry.id'))
     const delRes = http.del(
       `${BASE_URL}/api/goals/${goalId}/progress/${entryId}`,
       null,
@@ -133,14 +147,14 @@ function measureProfile(profileName, account) {
   }
 }
 
-export function runSmall(data) {
+export function runSmall(data: SetupData) {
   measureProfile('small', data.small)
 }
 
-export function runMedium(data) {
+export function runMedium(data: SetupData) {
   measureProfile('medium', data.medium)
 }
 
-export function runLarge(data) {
+export function runLarge(data: SetupData) {
   measureProfile('large', data.large)
 }

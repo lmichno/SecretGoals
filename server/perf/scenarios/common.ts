@@ -1,16 +1,17 @@
-import http from 'k6/http'
+import http, { type Params } from 'k6/http'
+import type { PerfManifest } from '../seedPerf.ts'
 
 export const BASE_URL = __ENV.BASE_URL || 'http://127.0.0.1:5050'
 export const IS_SMOKE = __ENV.PERF_MODE === 'smoke'
 
-export const manifest = JSON.parse(open('../.perf-manifest.json'))
+export const manifest = JSON.parse(open('../.perf-manifest.json')) as PerfManifest
 
 /**
  * Loguje konto przez POST /api/auth/login i zwraca nagłówek Cookie ("sg_token=...").
  * Jawne przekazanie nagłówka omija blokadę flagi Secure na lokalnym http://127.0.0.1
  * przy serwerze uruchomionym z NODE_ENV=production (authCookie.ts).
  */
-export function loginAndGetCookie(email, password = manifest.password) {
+export function loginAndGetCookie(email: string, password: string = manifest.password): string {
   const res = http.post(`${BASE_URL}/api/auth/login`, JSON.stringify({ email, password }), {
     headers: { 'Content-Type': 'application/json' },
     tags: { phase: 'setup', endpoint: 'auth_login_setup' },
@@ -31,7 +32,7 @@ export function loginAndGetCookie(email, password = manifest.password) {
   return `sg_token=${match[1]}`
 }
 
-export function authParams(cookie, tags = {}) {
+export function authParams(cookie: string, tags: Record<string, string> = {}): Params {
   return {
     headers: {
       'Content-Type': 'application/json',

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 const SERVER_DIR = fileURLToPath(new URL('../server', import.meta.url))
 const E2E_DB_PATH = fileURLToPath(new URL('../server/prisma/e2e.db', import.meta.url))
 
-const env = {
+const env: NodeJS.ProcessEnv = {
   ...process.env,
   PORT: process.env.PORT ?? '5055',
   DATABASE_URL: process.env.DATABASE_URL ?? 'file:./prisma/e2e.db',
@@ -35,8 +35,8 @@ const child = spawn('npx tsx src/index.ts', {
   env,
 })
 
-const forwardSignal = (signal) => {
-  if (!child.killed) {
+const forwardSignal = (signal: NodeJS.Signals) => {
+  if (child.exitCode === null && child.signalCode === null) {
     child.kill(signal)
   }
 }

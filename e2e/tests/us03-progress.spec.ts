@@ -38,8 +38,9 @@ test.describe('US03 – Aktualizowanie postępów, historia, kamienie milowe i t
     await expect(historyCard).toContainText('Potknięcie')
     await expect(historyCard).toContainText('Zaspałem, jutro wracam do rutyny')
 
-    // Usunięcie wpisu bezpośrednio z historii odblokowuje dzisiejsze przyciski
+    // Usunięcie wpisu bezpośrednio z historii (z potwierdzeniem) odblokowuje dzisiejsze przyciski
     await historyCard.getByRole('button', { name: /Usuń wpis: Potknięcie/ }).click()
+    await historyCard.getByRole('button', { name: 'Usuń wpis', exact: true }).click()
     await expect(historyCard).toContainText('Brak zapisanych wpisów')
     await expect(progressCard.getByRole('button', { name: 'Zaliczone na dziś' })).toBeEnabled()
 
@@ -90,8 +91,9 @@ test.describe('US03 – Aktualizowanie postępów, historia, kamienie milowe i t
     await expect(goalCard).toContainText('Ukończony')
     await expect(page.getByLabel('Status celu')).toContainText('Cel zakończony')
 
-    // Usunięcie wpłaty z historii ponownie otwiera cel ukończony automatycznie
+    // Usunięcie wpłaty z historii (z potwierdzeniem) ponownie otwiera cel ukończony automatycznie
     await historyCard.getByRole('button', { name: /Usuń wpis: \+600 zł/ }).click()
+    await historyCard.getByRole('button', { name: 'Usuń wpis', exact: true }).click()
     await expect(goalCard).not.toContainText('Ukończony')
     await expect(page.getByLabel('Aktualizacja postępu')).toBeVisible()
     await expect(goalCard).toContainText('0%')
@@ -123,8 +125,8 @@ test.describe('US03 – Aktualizowanie postępów, historia, kamienie milowe i t
     await progressCard.getByRole('button', { name: 'Tak, zaliczone' }).click()
 
     await expect(progressCard).not.toContainText('Wczoraj nie zaznaczyłeś. Było zaliczone?')
-    await expect(goalCard).toContainText('1')
-    await expect(goalCard).toContainText('dzień z rzędu')
+    await expect(goalCard).toContainText(/(?:^|\D)1\s*dzień z rzędu/)
+    await expect(goalCard).toContainText('1 / 7 dni do kamienia milowego')
     await expect(page.getByLabel('Historia postępów')).toContainText('Wczoraj')
   })
 

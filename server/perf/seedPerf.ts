@@ -1,7 +1,7 @@
 /**
  * Generator danych obciążeniowych do osobnej bazy server/prisma/perf.db.
- * Tworzy czystą bazę z migracji (nie rusza dev.db ani test.db), generuje kilkaset kont,
- * ponad 1000 celów, kilkanaście tysięcy wpisów postępu oraz konta o rozmiarze historii S / M / L.
+ * Tworzy czystą bazę z migracji (nie rusza dev.db ani test.db), generuje 293 konta,
+ * 910 celów, ok. 24 tys. wpisów postępu oraz konta o rozmiarze historii S / M / L.
  * Zapisuje metadane potrzebne scenariuszom k6 w server/perf/.perf-manifest.json.
  */
 import { execSync } from 'node:child_process'

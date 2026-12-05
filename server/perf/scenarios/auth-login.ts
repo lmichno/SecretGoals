@@ -5,9 +5,10 @@
  */
 import { check } from 'k6'
 import http from 'k6/http'
-import { BASE_URL, IS_SMOKE, manifest } from './common.js'
+import type { Options } from 'k6/options'
+import { BASE_URL, IS_SMOKE, manifest } from './common.ts'
 
-export const options = {
+export const options: Options = {
   vus: IS_SMOKE ? 3 : 10,
   duration: IS_SMOKE ? '10s' : '60s',
   thresholds: {
@@ -19,7 +20,7 @@ export const options = {
 
 export default function () {
   const idx = (__VU * 31 + __ITER) % manifest.poolUsers.length
-  const email = manifest.poolUsers[idx]
+  const email = manifest.poolUsers[idx]!
 
   const res = http.post(
     `${BASE_URL}/api/auth/login`,

@@ -6,7 +6,7 @@
  *   npm run perf:smoke                 – szybka weryfikacja wszystkich 7 scenariuszy (~1.5 min)
  *   tsx perf/runPerf.ts --only health,goals-read [--smoke] [--no-seed] [--no-build]
  */
-import { execSync, spawn, spawnSync } from 'node:child_process'
+import { execSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,6 +32,12 @@ const ALL_SCENARIOS = [
 
 type ScenarioName = (typeof ALL_SCENARIOS)[number]
 
+/**
+ * Scenariusze z udokumentowanym, świadomym przekroczeniem progu (ADR-008: bcrypt cost 10),
+ * wyłączone z bramki kodu wyjścia procesu.
+ */
+const KNOWN_FAILING_SCENARIOS = new Set<ScenarioName>(['auth-login'])
+
 interface K6MetricSummary {
   min?: number
   avg?: number
@@ -56,6 +62,7 @@ interface ScenarioRunResult {
   name: ScenarioName
   exitCode: number
   passed: boolean
+  knownFailure: boolean
   durationSec: number
   requests: number
   rps: number
@@ -104,8 +111,31 @@ function resolveK6Binary(): string {
   }
 
   throw new Error(
-    'Nie znaleziono k6. Zainstaluj k6 (np. `winget install k6 --source winget`) lub ustaw K6_BIN.'
+    'Nie znaleziono k6. Zainstaluj k6 (Windows: `winget install k6 --source winget`, macOS: `brew install k6`, Linux: https://grafana.com/docs/k6/latest/set-up/install-k6/) lub ustaw K6_BIN.'
   )
+}
+
+async function stopServerProcess(child: ChildProcess, graceMs = 3_000): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return
+
+  const exited = new Promise<void>((resolve) => {
+    child.once('exit', () => resolve())
+  })
+
+  child.kill('SIGTERM')
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timedOut = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), graceMs)
+  })
+
+  const outcome = await Promise.race([exited.then(() => 'exited' as const), timedOut])
+  if (timer) clearTimeout(timer)
+
+  if (outcome === 'timeout' && child.exitCode === null && child.signalCode === null) {
+    child.kill('SIGKILL')
+    await exited
+  }
 }
 
 async function waitForServerHealth(url: string, timeoutMs = 15_000) {
@@ -135,7 +165,7 @@ function extractThresholds(summary: K6SummaryJson): Record<string, boolean> {
 }
 
 function runScenario(k6Bin: string, name: ScenarioName, smoke: boolean): ScenarioRunResult {
-  const scriptPath = join(SCENARIOS_DIR, `${name}.js`)
+  const scriptPath = join(SCENARIOS_DIR, `${name}.ts`)
   const summaryFile = join(RESULTS_DIR, `${name}.json`)
 
   console.info(
@@ -176,11 +206,13 @@ function runScenario(k6Bin: string, name: ScenarioName, smoke: boolean): Scenari
 
   // k6 zwraca 0 gdy wszystko ok, 99 gdy przekroczony został próg (threshold)
   const passed = exitCode === 0
+  const knownFailure = !passed && KNOWN_FAILING_SCENARIOS.has(name)
 
   return {
     name,
     exitCode,
     passed,
+    knownFailure,
     durationSec: Number(durationSec.toFixed(1)),
     requests: reqs?.count ?? 0,
     rps: Number((reqs?.rate ?? 0).toFixed(1)),
@@ -190,7 +222,7 @@ function runScenario(k6Bin: string, name: ScenarioName, smoke: boolean): Scenari
     p99Ms: dur?.['p(99)'] !== undefined ? Number(dur['p(99)'].toFixed(2)) : null,
     avgMs: dur?.avg !== undefined ? Number(dur.avg.toFixed(2)) : null,
     thresholds,
-    summaryFile,
+    summaryFile: `server/perf/results/${name}.json`,
   }
 }
 
@@ -258,7 +290,11 @@ async function main() {
 
     console.info('\n==================== PODSUMOWANIE ====================')
     for (const r of results) {
-      const status = r.passed ? 'PASS' : `FAIL (exit ${r.exitCode})`
+      const status = r.passed
+        ? 'PASS'
+        : r.knownFailure
+          ? `KNOWN FAIL (${r.exitCode})`
+          : `FAIL (exit ${r.exitCode})`
       console.info(
         `${r.name.padEnd(15)} | ${status.padEnd(16)} | req=${String(r.requests).padStart(6)} | ` +
           `rps=${String(r.rps).padStart(7)} | p50=${String(r.p50Ms ?? '-').padStart(7)} ms | ` +
@@ -267,10 +303,16 @@ async function main() {
       )
     }
     console.info(`\nPełne wyniki zapisano w: ${aggregatePath}`)
+
+    const unexpectedFailures = results.filter((r) => !r.passed && !r.knownFailure)
+    if (unexpectedFailures.length > 0) {
+      console.error(
+        `[perf] Niepowodzenie bramki wydajnościowej dla scenariuszy: ${unexpectedFailures.map((r) => r.name).join(', ')}.`
+      )
+      process.exitCode = 1
+    }
   } finally {
-    serverProc.kill('SIGTERM')
-    await new Promise((r) => setTimeout(r, 300))
-    if (!serverProc.killed) serverProc.kill('SIGKILL')
+    await stopServerProcess(serverProc)
   }
 }
 

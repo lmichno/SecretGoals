@@ -1,0 +1,163 @@
+{
+  "generatedAt": "2026-12-05T18:59:05.154Z",
+  "mode": "full",
+  "k6Version": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+  "nodeVersion": "v24.21.0",
+  "baseUrl": "http://127.0.0.1:5050",
+  "dbStats": {
+    "users": 293,
+    "goals": 910,
+    "progressEntries": 24050,
+    "posts": 660,
+    "supports": 650
+  },
+  "results": [
+    {
+      "name": "health",
+      "exitCode": 0,
+      "passed": true,
+      "knownFailure": false,
+      "durationSec": 60.5,
+      "requests": 595871,
+      "rps": 9930.4,
+      "errorRate": 0,
+      "p50Ms": 4.71,
+      "p95Ms": 9.24,
+      "p99Ms": 12.34,
+      "avgMs": 4.92,
+      "thresholds": {
+        "http_req_failed (rate<0.01)": true,
+        "checks (rate>0.99)": true,
+        "http_req_duration{phase:measure} (p(95)<50)": true
+      },
+      "summaryFile": "server/perf/results/health.json"
+    },
+    {
+      "name": "goals-read",
+      "exitCode": 0,
+      "passed": true,
+      "knownFailure": false,
+      "durationSec": 62.2,
+      "requests": 22493,
+      "rps": 363.9,
+      "errorRate": 0,
+      "p50Ms": 50.8,
+      "p95Ms": 63.13,
+      "p99Ms": 73.77,
+      "avgMs": 52.45,
+      "thresholds": {
+        "http_req_failed (rate<0.01)": true,
+        "checks (rate>0.99)": true,
+        "http_req_duration{phase:measure} (p(95)<200)": true
+      },
+      "summaryFile": "server/perf/results/goals-read.json"
+    },
+    {
+      "name": "goals-write",
+      "exitCode": 0,
+      "passed": true,
+      "knownFailure": false,
+      "durationSec": 61.6,
+      "requests": 8293,
+      "rps": 135.5,
+      "errorRate": 0,
+      "p50Ms": 58.43,
+      "p95Ms": 90.37,
+      "p99Ms": 857.09,
+      "avgMs": 71.92,
+      "thresholds": {
+        "checks (rate>0.99)": true,
+        "http_req_duration{endpoint:goals_list} (p(95)<300)": true,
+        "http_req_failed (rate<0.01)": true,
+        "http_req_duration{phase:measure} (p(95)<300)": true,
+        "http_req_duration{endpoint:goals_create} (p(95)<300)": true
+      },
+      "summaryFile": "server/perf/results/goals-write.json"
+    },
+    {
+      "name": "auth-login",
+      "exitCode": 99,
+      "passed": false,
+      "knownFailure": true,
+      "durationSec": 60.8,
+      "requests": 689,
+      "rps": 11.4,
+      "errorRate": 0,
+      "p50Ms": 837.74,
+      "p95Ms": 1433.03,
+      "p99Ms": 1597.98,
+      "avgMs": 874.22,
+      "thresholds": {
+        "http_req_duration{phase:measure} (p(95)<500)": false,
+        "http_req_failed (rate<0.01)": true,
+        "checks (rate>0.99)": true
+      },
+      "summaryFile": "server/perf/results/auth-login.json"
+    },
+    {
+      "name": "progress-flow",
+      "exitCode": 0,
+      "passed": true,
+      "knownFailure": false,
+      "durationSec": 62.4,
+      "requests": 9126,
+      "rps": 147.4,
+      "errorRate": 0,
+      "p50Ms": 55.64,
+      "p95Ms": 112.65,
+      "p99Ms": 737.83,
+      "avgMs": 66.17,
+      "thresholds": {
+        "checks (rate>0.99)": true,
+        "http_req_duration{endpoint:progress_list} (p(95)<200)": true,
+        "http_req_duration{endpoint:progress_add} (p(95)<300)": true,
+        "http_req_duration{phase:measure} (p(95)<300)": true,
+        "http_req_duration{endpoint:progress_delete} (p(95)<300)": true,
+        "http_req_failed (rate<0.01)": true
+      },
+      "summaryFile": "server/perf/results/progress-flow.json"
+    },
+    {
+      "name": "data-volume",
+      "exitCode": 0,
+      "passed": true,
+      "knownFailure": false,
+      "durationSec": 95.3,
+      "requests": 7135,
+      "rps": 75.2,
+      "errorRate": 0,
+      "p50Ms": 101.64,
+      "p95Ms": 300.49,
+      "p99Ms": 576.75,
+      "avgMs": 126.4,
+      "thresholds": {
+        "checks (rate>0.99)": true,
+        "vol_large_goals_ms (p(95)<500)": true,
+        "http_req_failed (rate<0.01)": true,
+        "vol_medium_goals_ms (p(95)<300)": true,
+        "vol_small_goals_ms (p(95)<200)": true,
+        "http_req_duration{phase:measure} (p(95)<500)": true
+      },
+      "summaryFile": "server/perf/results/data-volume.json"
+    },
+    {
+      "name": "stress-ramp",
+      "exitCode": 0,
+      "passed": true,
+      "knownFailure": false,
+      "durationSec": 185.3,
+      "requests": 65393,
+      "rps": 354.1,
+      "errorRate": 0,
+      "p50Ms": 232.58,
+      "p95Ms": 526.93,
+      "p99Ms": 600.27,
+      "avgMs": 248.2,
+      "thresholds": {
+        "http_req_duration{phase:measure} (p(95)<1000)": true,
+        "http_req_failed (rate<0.01)": true
+      },
+      "summaryFile": "server/perf/results/stress-ramp.json"
+    }
+  ]
+}
