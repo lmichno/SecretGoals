@@ -13,15 +13,17 @@ export function StatTile({ value, label, tone = 'neutral', className }: StatTile
   return (
     <div
       className={cn(
-        'flex flex-col gap-0.5 rounded-control px-3 py-2.5',
+        'flex min-w-0 flex-col gap-0.5 rounded-control px-2.5 py-2.5 sm:px-3',
         tone === 'support' ? 'bg-support-soft' : 'bg-surface-2',
         className
       )}
     >
-      <span className="font-display text-[20px] font-bold tabular-nums">{value}</span>
+      <span className="font-display text-[clamp(15px,4.5vw,20px)] leading-tight font-bold break-words tabular-nums">
+        {value}
+      </span>
       <span
         className={cn(
-          'text-tiny leading-[1.3]',
+          'text-tiny leading-[1.3] break-words',
           tone === 'support' ? 'text-support-muted' : 'text-muted'
         )}
       >

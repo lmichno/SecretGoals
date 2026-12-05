@@ -30,7 +30,7 @@ export function ProgressToast({
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
       className={cn(
-        'fixed inset-x-4 bottom-[100px] z-40 flex items-center gap-2.5 rounded-tile border px-3.5 py-2.5 lg:right-8 lg:bottom-8 lg:left-auto lg:w-full lg:max-w-md',
+        'fixed inset-x-4 bottom-[100px] z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-tile border px-3.5 py-2.5 lg:right-8 lg:bottom-8 lg:left-auto lg:w-full lg:max-w-md',
         isError
           ? 'border-danger-border bg-danger-soft text-danger'
           : 'border-accent/40 bg-accent-subtle text-text'
@@ -42,7 +42,7 @@ export function ProgressToast({
         <CheckCircle2 size={20} className="shrink-0 text-accent" aria-hidden="true" />
       )}
 
-      <span className="flex-1 text-ui leading-[1.4]">{toast.message}</span>
+      <span className="min-w-0 flex-1 break-words text-ui leading-[1.4]">{toast.message}</span>
 
       {!isError && toast.undoEntryId && (
         <Button

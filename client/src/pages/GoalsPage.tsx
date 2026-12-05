@@ -33,6 +33,7 @@ export function GoalsPage() {
     goals,
     selectedGoal,
     selectedGoalId,
+    today,
     loading,
     loadFailed,
     setSelectedGoalId,
@@ -63,7 +64,7 @@ export function GoalsPage() {
     closeCelebration,
     loadMoreHistory,
     refreshHistory,
-  } = useGoalProgress(selectedGoal, handleGoalUpdated)
+  } = useGoalProgress(selectedGoal, handleGoalUpdated, today)
 
   if (!user) return null
 
@@ -144,7 +145,7 @@ export function GoalsPage() {
                 />
                 <div className="flex min-w-0 flex-col gap-3.5 lg:gap-5">
                   <TodayProgressCard
-                    key={selectedGoal.id}
+                    key={`today-${selectedGoal.id}`}
                     goal={selectedGoal}
                     submitting={submitting}
                     todayEntryKind={todayEntryKind}
@@ -154,6 +155,7 @@ export function GoalsPage() {
                     onAddNewGoal={() => openAddModal()}
                   />
                   <ProgressHistoryCard
+                    key={`history-${selectedGoal.id}`}
                     entries={entries}
                     loading={historyLoading}
                     loadingMore={historyLoadingMore}

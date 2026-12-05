@@ -39,6 +39,7 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-017 | TypeScript na frontendzie i backendzie                            | Zaakceptowana | Tak       | Deweloperski      |
 | ADR-018 | Testy API: Vitest + Supertest na osobnej bazie                    | Zaakceptowana | Tak       | Deweloperski      |
 | ADR-019 | Reguły postępu, serii i kamieni milowych (US03)                   | Zaakceptowana | Tak       | Logiczny, Procesu |
+| ADR-020 | Trwałe usuwanie celu (`DELETE /api/goals/:id`)                    | Zaakceptowana | Tak       | Logiczny, Dane    |
 
 Wymagania, z których wynikają decyzje (widok „+1”, czyli przypadki użycia), są w
 [`docs/user-stories_and_use-case/user_stories.md`](user-stories_and_use-case/user_stories.md)
@@ -922,6 +923,61 @@ opis z perspektywy użytkownika jest w `docs/superpowers/specs/2026-12-03-us03-p
 - (−) Statystyki liczymy przy każdym odczycie celu (akceptowalne w naszej skali, ADR-011).
 - (−) Serwis musi pilnować w transakcji reguł, których nie wymusza baza (jeden wpis na dzień, próg
   raz na cel).
+
+---
+
+## ADR-020: Trwałe usuwanie celu (`DELETE /api/goals/:id`)
+
+**Status:** Zaakceptowana · **Data:** 2026-12-05
+
+### Kontekst
+
+W ramach US03 wprowadziliśmy archiwizację celu (`PATCH /api/goals/:id` ze statusem `archived`),
+która ukrywa cel z bieżącej listy, ale zostawia go w bazie danych. Użytkownik potrzebuje jednak
+również możliwości trwałego usunięcia celu — na przykład utworzonego omyłkowo, testowego albo
+takiego, którego nie chce już przechowywać w systemie. Trzeba było jasno określić, kiedy cel
+można usunąć, czym usuwanie różni się od archiwizacji oraz co dzieje się z powiązanymi treściami w
+Społeczności.
+
+### Decyzja
+
+- Udostępniamy endpoint `DELETE /api/goals/:id` (kontrakt w [`docs/api/goals.md`](api/goals.md)),
+  który trwale usuwa cel w jednym zapytaniu (`prisma.goal.deleteMany` po `id` i `userId` z tokenu).
+  Cudzy, nieistniejący albo już wcześniej usunięty cel (np. przy podwójnym kliknięciu) zwraca
+  `404`, a poprawne usunięcie `204`.
+- **Kiedy można usunąć:** właściciel może trwale usunąć swój cel w dowolnym statusie — aktywny,
+  ukończony albo zarchiwizowany. W interfejsie usunięcie wymaga jawnego kroku potwierdzenia.
+- **Różnica względem archiwizacji:**
+  - **Archiwizacja** (`PATCH /api/goals/:id`, `status: 'archived'`) chowa cel z bieżącej listy
+    `GET /api/goals` i zwalnia miejsce w limicie 5 aktywnych celów, ale zachowuje w bazie cel,
+    jego historię wpisów postępu oraz dotychczasowe posty w Społeczności.
+  - **Trwałe usunięcie** (`DELETE /api/goals/:id`) bezpowrotnie usuwa rekord `Goal` z bazy i
+    zwalnia limit aktywnych celów (jeśli cel był aktywny).
+- **Konsekwencje dla celu publicznego:** usunięcie celu usuwa kaskadowo w bazie
+  (`onDelete: Cascade`) wszystkie jego wpisy postępu (`ProgressEntry`), wszystkie powiązane posty
+  (`Post`: typu `goal`, `progress` i `milestone`), a w przypadku celu publicznego również **cudze
+  komentarze (`Comment`) i wsparcia (`Support`)** dodane pod tymi postami przez innych
+  użytkowników. W komunikacie potwierdzenia w UI uprzedzamy, że usunięcie jest trwałe i obejmuje
+  wpisy oraz powiązane posty w Społeczności.
+
+### Rozważone alternatywy
+
+- **Tylko archiwizacja albo miękkie usuwanie (`deletedAt`):** chroni przed przypadkową utratą
+  danych i zachowuje historię w bazie, ale nie pozwala użytkownikowi faktycznie skasować
+  omyłkowo dodanego lub wrażliwego celu wraz z jego postami.
+- **Zostawianie postów z cudzymi komentarzami (`onDelete: SetNull`):** zachowałoby wpisy innych
+  osób w Społeczności, ale posty typu `goal` i `milestone` czerpią kontekst z celu (ADR-011),
+  więc bez niego straciłyby sens i przeczyły oczekiwaniu użytkownika, że usunięty cel znika z
+  aplikacji.
+
+### Konsekwencje
+
+- (+) Użytkownik ma pełną kontrolę nad swoimi celami i może trwale usuwać pomyłki.
+- (+) Pojedyncze zapytanie `deleteMany` z warunkiem na właściciela eliminuje wyścig przy
+  podwójnym kliknięciu (`204`, potem `404` zamiast `500`) i zachowuje regułę prywatności z ADR-008.
+- (−) Operacja jest nieodwracalna — łagodzimy to jawnym potwierdzeniem przed usunięciem w UI.
+- (−) Przy usunięciu celu publicznego znikają także komentarze i wsparcia innych użytkowników pod
+  jego postami.
 
 ---
 

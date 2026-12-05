@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
-import type { Goal } from '../api/goals'
+import { apiGetGoal, type Goal } from '../api/goals'
 import {
   apiAddProgress,
   apiDeleteProgress,
@@ -20,6 +20,12 @@ export interface ProgressToastState {
   undoEntryId?: string
   goalId?: string
   retryInput?: AddProgressInput
+}
+
+export interface SubmitProgressOptions {
+  goalIdOverride?: string
+  /** Nazwy pól z błędami walidacji 400, które formularz wywołujący sam wyświetla pod polami. */
+  handledFields?: readonly string[]
 }
 
 export interface CelebrationState {
@@ -95,7 +101,10 @@ export interface UseGoalProgressResult {
   latestThisWeekSessionId: string | null
   toast: ProgressToastState | null
   celebration: CelebrationState | null
-  submitProgress: (input: AddProgressInput) => Promise<SubmitProgressResult>
+  submitProgress: (
+    input: AddProgressInput,
+    options?: SubmitProgressOptions
+  ) => Promise<SubmitProgressResult>
   deleteEntry: (entryId: string, goalIdOverride?: string) => Promise<boolean>
   undoToastEntry: () => Promise<void>
   retryToastAction: () => Promise<void>
@@ -108,7 +117,8 @@ export interface UseGoalProgressResult {
 
 export function useGoalProgress(
   goal: Goal | null,
-  onGoalUpdated: (goal: Goal) => void
+  onGoalUpdated: (goal: Goal) => void,
+  today: string = getTodayDay()
 ): UseGoalProgressResult {
   const goalId = goal?.id ?? null
 
@@ -257,21 +267,25 @@ export function useGoalProgress(
   }, [goalId, nextCursor, historyLoadingMore, showToast])
 
   const submitProgress = useCallback(
-    async (input: AddProgressInput): Promise<SubmitProgressResult> => {
-      if (!goalId || submittingRef.current) {
+    async (
+      input: AddProgressInput,
+      options?: SubmitProgressOptions
+    ): Promise<SubmitProgressResult> => {
+      const targetGoalId = options?.goalIdOverride ?? goalId
+      if (!targetGoalId || submittingRef.current) {
         return { ok: false, error: new Error('Operacja w toku') }
       }
       submittingRef.current = true
       setSubmitting(true)
       try {
-        const response = await apiAddProgress(goalId, input)
+        const response = await apiAddProgress(targetGoalId, input)
         onGoalUpdated(response.goal)
 
-        if (activeGoalIdRef.current === goalId) {
+        if (activeGoalIdRef.current === targetGoalId) {
           setHistory((prev) => {
-            if (prev.goalId !== goalId) {
+            if (prev.goalId !== targetGoalId) {
               return {
-                goalId,
+                goalId: targetGoalId,
                 items: [response.entry],
                 nextCursor: null,
                 error: null,
@@ -289,7 +303,7 @@ export function useGoalProgress(
           type: 'success',
           message: buildSuccessMessage(response.entry, response.goal),
           undoEntryId: response.entry.id,
-          goalId,
+          goalId: targetGoalId,
         })
 
         if (response.events.length > 0) {
@@ -314,19 +328,36 @@ export function useGoalProgress(
         if (err instanceof ApiError) {
           if (err.status === 409) {
             showToast({ type: 'error', message: err.message })
+          } else if (err.status === 400) {
+            const handled = new Set(options?.handledFields ?? [])
+            const fieldEntries = err.fields ? Object.entries(err.fields) : []
+            const unhandledMessages = fieldEntries
+              .filter(([field]) => !handled.has(field))
+              .map(([, msg]) => msg)
+
+            if (unhandledMessages.length > 0 || fieldEntries.length === 0) {
+              const message =
+                unhandledMessages[0] ?? (err.message || 'Nie udało się zapisać postępu.')
+              showToast({ type: 'error', message })
+              void apiGetGoal(targetGoalId)
+                .then((freshGoal) => onGoalUpdated(freshGoal))
+                .catch(() => {})
+            }
           } else if (err.status === 0 || err.status >= 500) {
             showToast({
               type: 'error',
               message: 'Nie udało się zapisać postępu.',
+              goalId: targetGoalId,
               retryInput: input,
             })
-          } else if (err.status !== 400 && err.status !== 401) {
+          } else if (err.status !== 401) {
             showToast({ type: 'error', message: err.message })
           }
         } else {
           showToast({
             type: 'error',
             message: 'Nie udało się zapisać postępu.',
+            goalId: targetGoalId,
             retryInput: input,
           })
         }
@@ -357,7 +388,7 @@ export function useGoalProgress(
           )
         }
         setCelebration((current) => (current?.entryId === entryId ? null : current))
-        showToast({ type: 'success', message: 'Cofnięto wpis.' })
+        showToast({ type: 'success', message: 'Usunięto wpis.' })
         return true
       } catch (err: unknown) {
         const message =
@@ -379,21 +410,20 @@ export function useGoalProgress(
   }, [toast, deleteEntry])
 
   const retryToastAction = useCallback(async () => {
-    if (!toast?.retryInput) return
-    await submitProgress(toast.retryInput)
+    if (!toast?.retryInput || !toast.goalId) return
+    await submitProgress(toast.retryInput, { goalIdOverride: toast.goalId })
   }, [toast, submitProgress])
 
   const todayEntryKind = useMemo<EntryKind | null>(() => {
-    const today = getTodayDay()
     const match = entries.find((e) => e.day === today)
     return match ? match.kind : null
-  }, [entries])
+  }, [entries, today])
 
   const latestThisWeekSessionId = useMemo<string | null>(() => {
-    const monday = getWeekStartDay(getTodayDay())
+    const monday = getWeekStartDay(today)
     const match = entries.find((e) => e.kind === 'session' && e.day >= monday)
     return match ? match.id : null
-  }, [entries])
+  }, [entries, today])
 
   return {
     entries,
