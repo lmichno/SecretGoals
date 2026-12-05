@@ -981,11 +981,66 @@ Społeczności.
 
 ---
 
+## ADR-021: Narzędzia do testów wydajnościowych (k6) i E2E/UAT (Playwright)
+
+**Status:** Zaakceptowana · **Data:** 2026-12-05
+
+### Kontekst
+
+Testy jednostkowe i komponentowe API (ADR-018) weryfikują logikę biznesową oraz kontrakty HTTP na
+pojedynczych żądaniach, ale nie sprawdzają zachowania serwera pod współbieżnym obciążeniem ani pełnych
+przepływów użytkownika w przeglądarce w obu docelowych szerokościach ekranu (ADR-014). Potrzebowaliśmy
+narzędzi do testów wydajnościowych i akceptacyjnych E2E, które pozwalają pisać scenariusze w
+TypeScripcie (ADR-017) i działają powtarzalnie na odizolowanych bazach SQLite.
+
+### Decyzja
+
+- **Testy wydajnościowe API – Grafana k6** ze scenariuszami w TypeScripcie
+  (`server/perf/scenarios/*.ts`) i orkiestratorem `server/perf/runPerf.ts`.
+  - Testy uruchamiamy przeciwko zbudowanemu serwerowi (`dist/index.js`, `NODE_ENV=production`) na
+    osobnej bazie `server/prisma/perf.db` przygotowywanej przez `server/perf/seedPerf.ts`.
+  - Kryteria akceptacyjne (`thresholds`, m.in. percentyl `p95` i odsetek błędów) zapisujemy w kodzie
+    scenariuszy, z rozdzieleniem fazy przygotowania (`phase:setup`) od pomiaru (`phase:measure`).
+    Orkiestrator kończy się kodem wyjścia `1` przy niepowodzeniu scenariusza, z jawnym wyłączeniem
+    `auth-login` (świadomy kompromis CPU dla `bcrypt` z ADR-008).
+- **Testy akceptacyjne E2E / UAT przez UI – Playwright (`@playwright/test`)** ze scenariuszami w
+  `e2e/tests/*.spec.ts` i konfiguracją w `playwright.config.ts`.
+  - Każdy scenariusz wykonuje się w dwóch projektach: `mobile` (`375×812`, tryb dotykowy) i
+    `desktop` (`1440×900`) w przeglądarce Chromium.
+  - Sekcja `webServer` uruchamia automatycznie backend (`e2e/startServer.ts` na świeżej bazie
+    `server/prisma/e2e.db`) oraz frontend Vite, dzięki czemu `dev.db`, `test.db` i `perf.db`
+    pozostają nietknięte.
+- Surowe snapshoty wyników z obu poziomów archiwizujemy w `docs/testy/snapshots/`, aby liczby w
+  raportach miały pokrycie w repozytorium.
+
+### Rozważone alternatywy
+
+- **Wydajność – `autocannon` / Artillery / Apache JMeter:** `autocannon` jest prostszy dla
+  pojedynczych endpointów, ale gorzej obsługuje wieloetapowe przepływy z logowaniem w `setup()`,
+  własne metryki (`Trend`) i progi; JMeter wymaga JVM i konfiguracji w XML zamiast kodu TS.
+- **E2E – Cypress / Selenium:** Cypress słabiej obsługuje wiele niezależnych kontekstów przeglądarki
+  w jednym teście (np. równoległa rejestracja drugiego konta) i ma cięższy model uruchamiania;
+  Selenium wymaga więcej ręcznego zarządzania sterownikiem oraz oczekiwaniami na elementy UI.
+
+### Konsekwencje
+
+- (+) Scenariusze wydajnościowe i E2E są w TypeScripcie i podlegają `npm run check` (spójność z
+  ADR-015 i ADR-017).
+- (+) Pełne pokrycie obu docelowych rozdzielczości (`mobile` i `desktop`) z automatycznym zbieraniem
+  śladów (`trace`), zrzutów ekranu i nagrań wideo przy błędach.
+- (+) Izolacja baz (`perf.db`, `e2e.db`) chroni dane deweloperskie i bazę testów API.
+- (−) Odtworzenie testów wymaga lokalnej instalacji binarnego `k6` oraz przeglądarki Chromium
+  (`npx playwright install chromium`).
+- (−) Pełny przebieg k6 trwa ok. 10 minut i jest wrażliwy na obciążenie lokalnej maszyny, dlatego
+  uruchamiamy go na żądanie (`npm run perf` / `npm run perf:smoke`), a nie w hooku pre-commit.
+
+---
+
 ## Poza zakresem obecnych decyzji
 
-Świadomie odkładamy na później (osobne ADR-y, gdy staną się potrzebne): testy frontendu,
-wdrożenie aplikacji na serwer, konteneryzację i CI/CD, przechowywanie plików multimedialnych (np.
-wideo do rolek), reset hasła i weryfikację e-maila, moderację treści i zgłaszanie nadużyć oraz
+Świadomie odkładamy na później (osobne ADR-y, gdy staną się potrzebne): testy jednostkowe komponentów
+frontendu, wdrożenie aplikacji na serwer, konteneryzację i CI/CD, przechowywanie plików multimedialnych
+(np. wideo do rolek), reset hasła i weryfikację e-maila, moderację treści i zgłaszanie nadużyć oraz
 powiadomienia o nawykach.
 
 ---

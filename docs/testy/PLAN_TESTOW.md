@@ -1,11 +1,12 @@
 # Plan testów SecretGoals
 
-Autorzy: Łukasz Michno, Aleksandra Nowak · wersja z 05.12.2026
+Autorzy: Łukasz Michno, Aleksandra Nowak · wersja 2.1 z 05.12.2026
 
 Dokument opisuje, jak testujemy aplikację na czterech poziomach: jednostkowym, komponentowym
 (integracyjnym API), wydajnościowym i akceptacyjnym (UAT przez interfejs). Dla każdego poziomu
-podajemy zakres, narzędzia, kryteria zaliczenia i stan prac. Poziomy jednostkowy i komponentowy
-działają w repozytorium, a wydajnościowy i UAT przygotujemy na prezentację (13.12.2026).
+podajemy zakres, narzędzia, kryteria zaliczenia i stan prac. Poziomy jednostkowy, komponentowy,
+wydajnościowy oraz automatyczna część UAT (Playwright) działają w repozytorium; na prezentację
+(13.12.2026) pozostaje przeprowadzenie ręcznej sesji UAT z osobami spoza zespołu.
 
 ## 1. Zakres
 
@@ -28,12 +29,14 @@ bezpieczeństwo poza tym, co wynika z kryteriów US01 (np. pentesty), dostępno�
 | Poziom | Co sprawdza | Narzędzia | Gdzie | Stan |
 | --- | --- | --- | --- | --- |
 | Jednostkowe | czyste funkcje i pojedyncze moduły bez bazy i HTTP | Vitest, `vi.mock` | `server/test/unit/` | zrobione: 133 testy |
-| Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 102 testy (US01, US02, US03, health) |
-| Wydajnościowe | czas odpowiedzi i odsetek błędów API pod obciążeniem | k6 | `server/perf/` (plan) | zaplanowane |
-| Akceptacyjne (UAT przez UI) | scenariusze z kryteriów akceptacji w przeglądarce, telefon i komputer | Playwright + sesja z osobami spoza zespołu | `e2e/` (plan) | zaplanowane |
+| Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 102 testy (US01, US02, US03, health; łącznie 235 testów z jednostkowymi) |
+| Wydajnościowe | czas odpowiedzi, odsetek błędów i skalowanie z rozmiarem danych pod obciążeniem | k6 (ADR-021) | `server/perf/` | zrobione: 7 scenariuszy – 6 zaliczonych, 1 świadomie niezaliczony dla logowania ([wyniki](WYNIKI_WYDAJNOSCI.md), [snapshot](snapshots/perf-summary.json)) |
+| Akceptacyjne (UAT przez UI) | pełny scenariusz biznesowy oraz kryteria akceptacji US01–US03 w przeglądarce (telefon i komputer) | Playwright (ADR-021) + sesja z osobami spoza zespołu | `e2e/` | automatyczne zrobione: 15 scenariuszy × 2 rozdzielczości = 30 testów ([wyniki](WYNIKI_UAT.md), [snapshot](snapshots/uat-results.txt)); sesja ręczna zaplanowana |
 
-Uruchamianie (w `server/`): `npm test` (wszystko), `npm run test:unit`, `npm run test:api`,
-`npm run test:coverage` (z raportem pokrycia w `server/coverage/`).
+Uruchamianie:
+- w `server/`: `npm test` (wszystko – 235 testów), `npm run test:unit`, `npm run test:api`, `npm run test:coverage` (z raportem pokrycia w `server/coverage/`),
+- w katalogu głównym (wymaga jednorazowego `npx playwright install chromium`, na Linuxie `npx playwright install --with-deps chromium`): `npm run test:e2e` (Playwright na `mobile` i `desktop`), `npm run test:e2e:mobile`, `npm run test:e2e:desktop`, `npm run test:e2e:ui`,
+- w katalogu głównym (wymaga lokalnej instalacji `k6` – instrukcja dla Windows, macOS i Linuxa w [WYNIKI_WYDAJNOSCI.md](WYNIKI_WYDAJNOSCI.md#5-jak-odtworzyć-pomiary)): `npm run perf` (pełny zestaw) lub `npm run perf:smoke` (szybka weryfikacja).
 
 ## 3. Testy jednostkowe
 
@@ -91,57 +94,78 @@ Pliki działają po kolei, bo dzielą jedną bazę.
 trzy razy ponawiał zapis i kończył błędem 500. Zmieniliśmy obsługę tak, żeby po P2002 sprawdzała
 w bazie, czy e-mail jest już zajęty.
 
-## 5. Testy wydajnościowe (plan)
+## 5. Testy wydajnościowe
 
-**Cel:** sprawdzić, czy API odpowiada szybko przy obciążeniu typowym dla projektu studenckiego
-i znaleźć wąskie gardło, zanim pojawią się feed i komentarze (US03–US04).
+**Cel:** sprawdzić, czy API odpowiada szybko przy obciążeniu typowym dla projektu studenckiego,
+zbadać wpływ rozmiaru danych (liczba wpisów postępu na konto) i znaleźć wąskie gardła przed
+wdrożeniem feedu i komentarzy (US04–US05).
 
-**Narzędzie:** k6 (scenariusze w JavaScript, progi `thresholds` przerywają test, raport z
-percentylami). Alternatywa: autocannon, prostszy, ale bez scenariuszy z logowaniem i progów.
+**Stan:** wdrożone w `server/perf/` (`npm run perf` / `npm run perf:smoke`, 6 zaliczonych i 1
+świadomie niezaliczony scenariusz dla logowania). Szczegółowy raport z pełnego przebiegu
+(05.12.2026) znajduje się w [WYNIKI_WYDAJNOSCI.md](WYNIKI_WYDAJNOSCI.md), a surowy zrzut JSON w
+[snapshots/perf-summary.json](snapshots/perf-summary.json).
+
+**Narzędzie:** k6 (scenariusze w TypeScripcie, progi `thresholds` oceniają wynik PASS/FAIL oraz kod
+wyjścia po zakończeniu scenariusza – bez przerywania przebiegu w trakcie, raport z percentylami;
+decyzja w ADR-021). Alternatywa: autocannon, prostszy, ale bez scenariuszy z logowaniem i progów.
 
 **Środowisko:** zbudowany serwer (`npm run build`, `node dist/index.js`) z `NODE_ENV=production`,
-osobna baza `perf.db` wypełniona `seed.ts` (kilkaset kont i celów), pomiar na tym samym komputerze,
-na którym działa serwer (bez wpływu sieci).
+osobna baza `perf.db` wypełniona `server/perf/seedPerf.ts` (293 konta, 910 celów, 24 050 wpisów),
+pomiar lokalny (`http://127.0.0.1:5050`, bez wpływu sieci).
 
-| Scenariusz | Obciążenie | Kryterium zaliczenia |
-| --- | --- | --- |
-| `GET /api/health` (punkt odniesienia) | 50 wirtualnych użytkowników, 1 min | p95 < 50 ms, błędy < 1% |
-| `GET /api/goals` zalogowanego użytkownika | 20 VU, 1 min | p95 < 200 ms, błędy < 1% |
-| `POST /api/goals` + `GET /api/goals` | 10 VU, 1 min | p95 < 300 ms, błędy < 1% |
-| `POST /api/auth/login` | 10 VU, 1 min | p95 < 500 ms, błędy < 1% |
-| Rampa do załamania (`GET /api/goals`) | 10 → 200 VU w 3 min | zapisujemy liczbę VU, przy której p95 przekracza 1 s |
+| Scenariusz | Obciążenie | Kryterium zaliczenia | Wynik (05.12.2026) |
+| --- | --- | --- | --- |
+| `GET /api/health` (punkt odniesienia) | 50 VU, 1 min | p95 < 50 ms, błędy < 1% | **PASS** (p95 = 9,2 ms, 9 930 RPS) |
+| `GET /api/goals` zalogowanego użytkownika | 20 VU, 1 min | p95 < 200 ms, błędy < 1% | **PASS** (p95 = 63,1 ms, 364 RPS) |
+| `POST /api/goals` + `GET /api/goals` (+ `DELETE`) | 10 VU, 1 min | p95 < 300 ms, błędy < 1% | **PASS** (p95 = 90,4 ms, 136 RPS) |
+| `POST /api/auth/login` | 10 VU, 1 min | p95 < 500 ms, błędy < 1% | **FAIL** (p95 = 1 433,0 ms, 0% błędów – świadomy kompromis bcrypt) |
+| Przepływ US03 (`POST/GET/DELETE /progress`) | 10 VU, 1 min | zapis < 300 ms, odczyt < 200 ms | **PASS** (p95 = 112,7 ms, 147 RPS) |
+| Rozmiar danych (`data-volume`: S / M / L) | 10 VU × 30 s / profil | S < 200 ms, M < 300 ms, L < 500 ms (kryterium zespołu) | **PASS** (S: 186,5 ms, M: 144,8 ms, L: 394,3 ms) |
+| Rampa do załamania (`GET /api/goals`) | 10 → 200 VU w 3 min | liczba VU dla p95 > 1 s | **nie przekroczono 1 s p95 do 200 VU** (p95 = 595,8 ms w paśmie 151–200 VU, 0% błędów) |
 
-Spodziewamy się, że najwolniejsze będzie logowanie: bcrypt z kosztem 10 celowo zajmuje procesor
-(ADR-008). Jeśli próg nie przejdzie, opiszemy to jako świadomy kompromis bezpieczeństwa, a nie
-obniżymy kosztu. Drugim możliwym gardłem jest zapis do SQLite (jeden zapis naraz).
+Zgodnie z przewidywaniami najwolniejsze okazało się logowanie: `bcryptjs` z kosztem 10 celowo
+zajmuje procesor (ADR-008) – utrzymujemy ten koszt jako świadomy kompromis bezpieczeństwa (dlatego
+scenariusz `auth-login` jest wyłączony z bramki kodu wyjścia w `runPerf.ts`). Drugim zaobserwowanym
+gardłem są piki `p99` (0,54–0,94 s) przy równoległym zapisie do SQLite.
 
-## 6. Testy akceptacyjne przez UI (plan)
+## 6. Testy akceptacyjne przez UI
 
-**Cel:** potwierdzić, że historie US01 i US02 działają z punktu widzenia użytkownika, w
-przeglądarce, na telefonie i komputerze.
+**Cel:** potwierdzić, że historie **US01, US02 i US03** oraz pełny przepływ biznesowy działają
+z punktu widzenia użytkownika, w prawdziwej przeglądarce, na telefonie (`375×812`) i komputerze
+(`1440×900`).
 
-**Część automatyczna: Playwright.** Testy E2E uruchamiają klienta (Vite) i serwer na bazie
-testowej, a każdy scenariusz z kryteriów akceptacji przechodzą w dwóch rozdzielczościach
-(375×812 i 1440×900). Wybraliśmy Playwright, bo sam uruchamia serwery (`webServer`), ma emulację
-urządzeń i nagrywa ślad przy błędzie. Alternatywa: Cypress, ale gorzej obsługuje kilka kart i
-emulację telefonu.
+**Stan części automatycznej:** wdrożone w `e2e/` (`npm run test:e2e`, decyzja w ADR-021).
+Szczegółowy raport z pełnego uruchomienia (05.12.2026) znajduje się w [WYNIKI_UAT.md](WYNIKI_UAT.md),
+a surowy wynik reportera w [snapshots/uat-results.txt](snapshots/uat-results.txt).
 
-| Scenariusz | Kroki | Oczekiwany wynik |
-| --- | --- | --- |
-| US01 sc. 1 | rejestracja poprawnym e-mailem i hasłem | ekran powitalny z aliasem, sesja zostaje po odświeżeniu |
-| US01: błędy | zajęty e-mail, za krótkie hasło | komunikat pod polem, brak przejścia dalej |
-| US01 sc. 2 | podgląd danych innego użytkownika (gdy powstanie profil publiczny) | widoczny alias, brak e-maila w treści strony |
-| US01: wylogowanie | wyloguj, wejdź na `/cele` | przekierowanie do logowania |
-| US02 sc. 1 | dodanie celu z nazwą, opisem, terminem i widocznością | cel na liście „Moje cele” |
-| US02 sc. 2 | zapis bez nazwy | komunikat „Podaj nazwę celu”, formularz otwarty, cel niezapisany |
-| US02: limit | szósty aktywny cel | komunikat o limicie 5 celów |
+**Część automatyczna: Playwright.** Konfiguracja (`playwright.config.ts`) uruchamia przez
+`webServer` odizolowany backend Express (`127.0.0.1:5055`) na świeżej bazie `server/prisma/e2e.db`
+(tworzonej z migracji przez `e2e/startServer.ts` uruchamiany przez `tsx`, bez naruszania `dev.db`
+i `test.db`) oraz klienta Vite (`127.0.0.1:5175`). Każdy scenariusz przechodzi w dwóch projektach:
+`mobile` (`375×812`, `isMobile: true`, `hasTouch: true`) i `desktop` (`1440×900`). Przy błędzie
+zapisywane są ślad (`trace`), zrzut ekranu i nagranie wideo, a raport HTML trafia do
+`e2e/playwright-report/`.
+
+| Plik / Scenariusz | Kroki | Oczekiwany wynik | Wynik (05.12.2026) |
+| --- | --- | --- | --- |
+| `business-journey.spec.ts` (pełny cykl E2E) | rejestracja z podglądem aliasu → powitanie i `reload` → seria dzienna z notatką i cofnięciem → cel kwotowy (kamień milowy 50% + „Pochwal się” + ukończenie 100%) → licznik tygodniowy prywatny (`+1`/`−`) → archiwizacja i usunięcie → `/profil`, wylogowanie i ponowne logowanie | pełny cykl biznesowy US01–US03 działa spójnie i utrwala dane w bazie | **PASS** (mobile + desktop) |
+| `us01-auth.spec.ts`: US01 sc. 1 | rejestracja poprawnym e-mailem i hasłem | ekran powitalny z aliasem, sesja zostaje po odświeżeniu | **PASS** (mobile + desktop) |
+| `us01-auth.spec.ts`: US01 błędy | niepoprawne pola rejestracji, zajęty e-mail (także wielkie litery), złe dane logowania | komunikaty pod polami / alert 401, brak przejścia dalej | **PASS** (mobile + desktop) |
+| `us01-auth.spec.ts`: US01 sc. 2 (bieżący UI) | sprawdzenie `/cele` i `/profil` po zalogowaniu *(pełny podgląd profilu innej osoby dojdzie z US04–US05)* | widoczny anonimowy alias, brak adresu e-mail w treści strony | **PASS** (mobile + desktop) |
+| `us01-auth.spec.ts`: US01 wylogowanie | wylogowanie z `/profil`, wejście na `/cele` | wyświetlenie ekranu logowania, brak dostępu do celów | **PASS** (mobile + desktop) |
+| `us02-goals.spec.ts`: US02 sc. 1 | dodanie celu z nazwą, opisem, kategorią, terminem i widocznością | cel na liście „Twoje cele” z poprawną datą terminu (również po `reload`) | **PASS** (mobile + desktop) |
+| `us02-goals.spec.ts`: US02 sc. 2 i walidacja | zapis bez nazwy, kwota `0`, licznik tygodniowy `9` | komunikat „Podaj nazwę celu” / walidacja pola, modal otwarty, cel niezapisany | **PASS** (mobile + desktop) |
+| `us02-goals.spec.ts`: US02 limit | 5 aktywnych celów → próba dodania 6. → archiwizacja jednego → ponowne dodanie | komunikat o limicie 5 aktywnych celów; po archiwizacji 6. cel się zapisuje | **PASS** (mobile + desktop) |
+| `us03-progress.spec.ts`: seria dzienna i notatki | potknięcie z notatką, blokada duplikatu, usunięcie z historii (z potwierdzeniem), zaliczenie dnia | aktualizacja serii, blokada ponownego zapisu tego samego dnia, spójna historia | **PASS** (mobile + desktop) |
+| `us03-progress.spec.ts`: cel kwotowy 100% i cofanie | walidacja własnej kwoty (`0`), wpłata 100%, cofnięcie wpłaty z historii (z potwierdzeniem) | automatyczne ukończenie celu (modal „Cel osiągnięty”), cofnięcie otwiera cel ponownie | **PASS** (mobile + desktop) |
+| `us03-progress.spec.ts`: backfill i termin | uzupełnienie zapomnianego dnia („Wczoraj”), baner po minięciu terminu (`DeadlineBanner`) | uzupełnienie zwiększa serię do `1 dzień z rzędu`; przedłużenie lub zakończenie zamyka baner terminu | **PASS** (mobile + desktop) |
 
 **Część ręczna: sesja UAT.** 3–5 osób spoza zespołu dostaje zadania z map podróży użytkownika
 (`docs/user_journey`) bez instrukcji obsługi. Zapisujemy, czy zadanie się udało, ile trwało i gdzie
 osoba się zawahała. Wyniki porównamy z punktami bólu z map podróży.
 
-**Kryterium zaliczenia:** wszystkie scenariusze Playwright przechodzą w obu rozdzielczościach,
-a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
+**Kryterium zaliczenia:** wszystkie scenariusze Playwright przechodzą w obu rozdzielczościach
+(**spełnione: 30/30 PASS**), a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
 
 ## 7. Kryteria wejścia i wyjścia
 
@@ -159,6 +183,8 @@ a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
 | Termin | Zakres |
 | --- | --- |
 | zajęcia 8 (sprawozdanie) | plan testów, testy jednostkowe, rozszerzone testy US01, raport pokrycia, poprawka błędu z równoczesną rejestracją |
-| do prezentacji (13.12.2026) | skrypty k6 i wyniki pomiarów, testy Playwright dla US01 i US02, sesja UAT z 3–5 osobami, podsumowanie wyników |
 | 3.12.2026 | testy jednostkowe i komponentowe US03 (reguły z ADR-019) |
+| 4.12.2026 | pierwsza wersja testów wydajnościowych k6 ([WYNIKI_WYDAJNOSCI.md](WYNIKI_WYDAJNOSCI.md)) oraz automatycznych testów UAT Playwright dla US01–US03 ([WYNIKI_UAT.md](WYNIKI_UAT.md)) |
+| 5.12.2026 | testy API dla ADR-020 (`DELETE /api/goals/:id`, łącznie 235 testów), migracja scenariuszy k6 i `startServer` do TS, poprawki po code review, ADR-021 oraz zarchiwizowane snapshoty wyników w `docs/testy/snapshots/` |
+| do prezentacji (13.12.2026) | sesja ręczna UAT z 3–5 osobami spoza zespołu i podsumowanie obserwacji |
 | później | testy dla US04–US05, uruchamianie testów w CI przy każdym PR |
