@@ -24,6 +24,7 @@
     "test:e2e:mobile": "playwright test --project=mobile",
     "test:e2e:desktop": "playwright test --project=desktop",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:demo": "playwright test --config playwright.demo.config.ts",
     "perf": "npm run perf --prefix server",
     "perf:smoke": "npm run perf:smoke --prefix server",
     "check": "npm run lint && npm run format:check && npm run typecheck",

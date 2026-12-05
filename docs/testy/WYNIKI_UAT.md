@@ -129,6 +129,9 @@ npm run test:e2e
 npm run test:e2e:mobile
 npm run test:e2e:desktop
 npm run test:e2e:ui
+
+# Tryb pokazu: tylko scenariusz biznesowy, widoczna przeglądarka, 0,5 s na krok (ok. 40 s)
+npm run test:e2e:demo
 ```
 
 Surowy wynik ostatniego przebiegu zapisany w repozytorium znajduje się w
