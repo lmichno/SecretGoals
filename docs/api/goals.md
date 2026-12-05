@@ -14,6 +14,7 @@ przechodzi do ekranu logowania.
 | `GET /api/goals`     | Lista moich celów, najnowsze pierwsze, bez zarchiwizowanych     | `200`, `401`                      |
 | `GET /api/goals/:id` | Jeden mój cel                                                   | `200`, `401`, `404` (także cudzy) |
 | `PATCH /api/goals/:id` | Nowy termin, ręczne zakończenie albo archiwizacja (US03)      | `200`, `400`, `401`, `404`, `409` |
+| `DELETE /api/goals/:id` | Trwałe usunięcie mojego celu wraz z wpisami i postami        | `204`, `401`, `404` (także cudzy) |
 
 Postęp celu (zapis, cofanie, historia) opisuje [`progress.md`](progress.md).
 
@@ -155,6 +156,14 @@ Błędy: `400` z `fields` („Wybierz, co zrobić z celem” przy pustej treści
 zarchiwizuj”, komunikaty terminu jak wyżej), `409 { "error": "Ten cel jest zarchiwizowany" }`,
 `409 { "error": "Ten cel jest już zakończony" }` (zmiana terminu lub zakończenie celu, który nie
 jest aktywny).
+
+## `DELETE /api/goals/:id`
+
+Trwale usuwa mój cel (aktywny, ukończony albo zarchiwizowany) razem z jego historią wpisów,
+postami, komentarzami i wsparciem (kaskadowo w bazie).
+
+- `204 No Content` po usunięciu.
+- `404 { "error": "Nie znaleziono celu" }` dla cudzego albo nieistniejącego celu.
 
 ## Walidacja w kliencie
 

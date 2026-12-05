@@ -171,3 +171,12 @@ export async function updateGoal(
   const [withStats] = await attachStats([updated], now)
   return withStats as GoalDto
 }
+
+/**
+ * Trwale usuwa cel zalogowanego użytkownika wraz z jego wpisami postępu i postami (onDelete: Cascade).
+ * Cudzy albo nieistniejący cel daje 404 (ADR-008).
+ */
+export async function deleteGoal(userId: string, goalId: string): Promise<void> {
+  const { count } = await prisma.goal.deleteMany({ where: { id: goalId, userId } })
+  if (count === 0) throw new HttpError(404, 'Nie znaleziono celu')
+}

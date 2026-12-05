@@ -82,6 +82,7 @@ interface AddGoalFormProps {
   onSuccess: (goal: Goal) => void
   onCancel: () => void
   onSubmittingChange?: (submitting: boolean) => void
+  initialValues?: Partial<CreateGoalInput>
   className?: string
 }
 
@@ -103,15 +104,22 @@ export function AddGoalForm({
   onSuccess,
   onCancel,
   onSubmittingChange,
+  initialValues,
   className,
 }: AddGoalFormProps) {
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [category, setCategory] = useState<GoalCategory>('inne')
-  const [type, setType] = useState<GoalType>('daily_streak')
-  const [targetValue, setTargetValue] = useState('')
-  const [targetDate, setTargetDate] = useState('')
-  const [visibility, setVisibility] = useState<VisibilityMode>('public')
+  const [title, setTitle] = useState(initialValues?.title ?? '')
+  const [description, setDescription] = useState(initialValues?.description ?? '')
+  const [category, setCategory] = useState<GoalCategory>(initialValues?.category ?? 'inne')
+  const [type, setType] = useState<GoalType>(initialValues?.type ?? 'daily_streak')
+  const [targetValue, setTargetValue] = useState(
+    initialValues?.targetValue !== undefined && initialValues.targetValue !== null
+      ? String(initialValues.targetValue)
+      : ''
+  )
+  const [targetDate, setTargetDate] = useState(initialValues?.targetDate ?? '')
+  const [visibility, setVisibility] = useState<VisibilityMode>(
+    initialValues?.isPublic === false ? 'private' : 'public'
+  )
 
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<FormErrorState | null>(null)

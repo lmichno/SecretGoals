@@ -12,7 +12,7 @@ export function AppLayout() {
   if (!user) return null
 
   return (
-    <div className="min-h-screen bg-bg text-text lg:flex">
+    <div className="min-h-screen overflow-x-clip bg-bg text-text lg:flex">
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:gap-7 lg:border-r lg:border-border lg:bg-chrome lg:px-5 lg:py-7">
         <span className="font-display text-title font-extrabold tracking-[-0.01em]">
           Secret Goals
@@ -63,7 +63,7 @@ export function AppLayout() {
 
       <nav
         aria-label="Główna nawigacja"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-[84px] items-start justify-around border-t border-border bg-chrome pt-2 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex h-[84px] max-w-full items-start justify-around border-t border-border bg-chrome pt-2 lg:hidden"
       >
         {NAV_ITEMS.map(({ to, label, icon: Icon, disabled }) =>
           disabled ? (

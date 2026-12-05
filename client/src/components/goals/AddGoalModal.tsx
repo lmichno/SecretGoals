@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { X, Target } from 'lucide-react'
 import { IconButton } from '../ui'
 import { AddGoalForm } from './AddGoalForm'
-import type { Goal } from '../../api/goals'
+import type { CreateGoalInput, Goal } from '../../api/goals'
 
 interface AddGoalModalProps {
   isOpen: boolean
   onClose: () => void
   onGoalCreated: (goal: Goal) => void
+  initialValues?: Partial<CreateGoalInput>
 }
 
-export function AddGoalModal({ isOpen, onClose, onGoalCreated }: AddGoalModalProps) {
+export function AddGoalModal({ isOpen, onClose, onGoalCreated, initialValues }: AddGoalModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const previousActiveElement = useRef<HTMLElement | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -54,15 +55,15 @@ export function AddGoalModal({ isOpen, onClose, onGoalCreated }: AddGoalModalPro
       open
       aria-modal="true"
       aria-labelledby="add-goal-title"
-      className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center border-none bg-overlay p-0 text-text sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 m-0 flex h-dvh max-h-none w-full max-w-full items-end justify-center overflow-hidden border-none bg-overlay p-0 text-text sm:items-center sm:p-4"
     >
-      <div className="flex max-h-full sm:max-h-[90vh] w-full max-w-2xl flex-col overflow-y-auto rounded-t-sheet border-t border-border bg-surface p-5 sm:rounded-sheet sm:border sm:p-7">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+      <div className="flex max-h-full w-full min-w-0 max-w-full flex-col overflow-x-hidden overflow-y-auto rounded-t-sheet border-t border-border bg-surface p-5 sm:max-h-[90vh] sm:max-w-2xl sm:rounded-sheet sm:border sm:p-7">
+        <div className="mb-4 flex min-w-0 shrink-0 items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="flex size-11 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
               <Target size={22} aria-hidden="true" />
             </div>
-            <div className="flex flex-col">
+            <div className="flex min-w-0 flex-1 flex-col">
               <h2 id="add-goal-title" className="m-0 font-display text-title font-bold text-text">
                 Nowy cel
               </h2>
@@ -83,6 +84,7 @@ export function AddGoalModal({ isOpen, onClose, onGoalCreated }: AddGoalModalPro
         </div>
 
         <AddGoalForm
+          initialValues={initialValues}
           onSuccess={(newGoal) => {
             onGoalCreated(newGoal)
             onClose()
