@@ -20,6 +20,7 @@ export default defineConfig({
     baseURL: BASE_URL,
     locale: 'pl-PL',
     timezoneId: 'Europe/Warsaw',
+    reducedMotion: 'reduce',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

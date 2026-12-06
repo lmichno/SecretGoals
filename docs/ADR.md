@@ -1036,6 +1036,51 @@ TypeScripcie (ADR-017) i działają powtarzalnie na odizolowanych bazach SQLite.
 
 ---
 
+## ADR-022: Biblioteka animacji: Motion + canvas-confetti
+
+**Status:** Zaakceptowana · **Data:** 2026-12-06
+
+### Kontekst
+
+Po wdrożeniu podstawowych przepływów US01–US03 interfejs działał poprawnie, ale zmiany stanów (np.
+zaliczenie dnia, zamykanie modali, przełączanie celów czy pojawianie się toastów) następowały przez
+natychmiastową podmianę DOM. Habit tracker potrzebuje dyskretnych, spójnych animacji wejścia/wyjścia,
+przejść układu oraz stopniowanej nagrody cząsteczkami po udanym zapisie postępu — z pełnym
+poszanowaniem ustawienia `prefers-reduced-motion` i bez rozchwiania automatycznych testów E2E.
+
+### Decyzja
+
+- Do animacji UI i przejść używamy biblioteki **`motion`** (`motion/react`), ze wspólnym modułem
+  presetów [`client/src/lib/motion.ts`](../client/src/lib/motion.ts) (czasy, krzywe, sprężyna,
+  globalna obsługa `MotionGlobalConfig.skipAnimations` przy `prefers-reduced-motion: reduce`).
+- Do efektów cząsteczkowych (zaliczenie dnia, kamień milowy, konfetti przy 100%) używamy
+  **`canvas-confetti`** opakowanego w [`client/src/lib/celebrate.ts`](../client/src/lib/celebrate.ts),
+  rysującego na jednym leniwie tworzonym i automatycznie sprzątanym elemencie `<canvas>` w kolorach
+  z tokenów motywu (`client/src/index.css`).
+- Domyślny zestaw testów E2E (`playwright.config.ts`) działa z `reducedMotion: 'reduce'`, aby
+  scenariusze funkcjonalne nie zależały od czasu trwania animacji; tryb pokazu (`playwright.demo.config.ts`)
+  oraz dedykowany plik `e2e/tests/animacje.spec.ts` uruchamiają się z `reducedMotion: 'no-preference'`.
+
+### Rozważone alternatywy
+
+- **Opcja A – Sam CSS + View Transitions API:** zero dodatkowych zależności, ale animacje wyjścia
+  (zamykanie modala, znikanie toastu, zwijanie zaliczonego dnia) wymagają ręcznego utrzymywania
+  elementów w DOM do końca animacji, co sprzyja błędom i rozjazdowi stanów.
+- **Opcja B – Motion (`motion/react`) + `canvas-confetti` (wybrana):** gotowe `AnimatePresence`,
+  `layout`/`layoutId`, globalne wyłączanie ruchu przez `MotionGlobalConfig` oraz lekkie cząsteczki na
+  jednym `<canvas>` z dowolnego punktu ekranu.
+- **Opcja C – Mieszanka CSS i Motion:** nieco mniejsza paczka, ale dwa równoległe sposoby
+  animowania w kodzie i niejednoznaczna granica stosowania.
+
+### Konsekwencje
+
+- (+) Jeden spójny wzorzec animacji i nagród w całej aplikacji z centralnymi presetami.
+- (+) Natychmiastowe przejście do docelowego stanu przy `prefers-reduced-motion: reduce`, zachowujące
+  stabilność testów E2E przy jednoczesnych pełnych animacjach w trybie demo i dla użytkowników.
+- (−) Przyrost produkcyjnej paczki klienta o ok. 40 KB gzip dla dwóch nowych zależności.
+
+---
+
 ## Poza zakresem obecnych decyzji
 
 Świadomie odkładamy na później (osobne ADR-y, gdy staną się potrzebne): testy jednostkowe komponentów

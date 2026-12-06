@@ -19,4 +19,6 @@ Najważniejsze reguły:
 - Ikony tylko z `lucide-react`. Bez cieni, gradientów, `backdrop-blur`, bibliotek komponentów i jasnego motywu.
 - Teksty po polsku, przepisane z prototypu. Użytkownik jest anonimowy: tylko alias i inicjały, bez e-maila i zdjęć.
 - Nie wymyślaj ekranów ani funkcji spoza prototypu.
+- Animacje tylko przez `motion/react` i presety z `src/lib/motion.ts`.
+- Cząsteczki tylko przez `src/lib/celebrate.ts`; nagroda dopiero po udanym zapisie.
 - Przed oddaniem: `npm run typecheck` i `npm run lint`.
