@@ -1,6 +1,6 @@
 # Ożywienie interfejsu: animacje, przejścia i nagrody – projekt
 
-Data: 2026-12-06 · Status: do akceptacji · Zakres: frontend (`client/`), testy E2E, dokumentacja
+Data: 2026-12-06 · Status: do akceptacji (po przeglądzie wykonawcy) · Zakres: frontend (`client/`), testy E2E, dokumentacja
 
 ## 1. Po co
 
@@ -98,7 +98,7 @@ Wszystkie cząsteczki idą przez jeden moduł `client/src/lib/celebrate.ts` (opa
 
 | Zdarzenie | Nagroda |
 |---|---|
-| **Zaliczenie dnia** (seria dzienna, dziś) | mały wybuch ok. 20–30 drobnych zielonych cząsteczek z miejsca klikniętego przycisku, krótki zasięg, gaśnie w < 1 s. Przycisk zmienia się w zielony stan z ptaszkiem (ptaszek „rysuje się”/wskakuje), następnie panel akcji (przyciski + notatka) wygasza się i zwija do zwartego wiersza „Dzień N zaliczony”. Liczba serii w statystykach celu i w pigułce przełącznika „podskakuje”. |
+| **Zaliczenie dnia** (seria dzienna, dziś) | mały wybuch ok. 20–30 drobnych zielonych cząsteczek z miejsca klikniętego przycisku, krótki zasięg, gaśnie w < 1 s. Przycisk zmienia się w zielony stan z ptaszkiem (ptaszek wskakuje), a pole notatki (i „Pokaż notatkę kibicom”) wygasza się i zwija, w jego miejsce wsuwa się komunikat „Dzień zapisany…” (szczegóły w 7a). Liczba serii w statystykach celu i w pigułce przełącznika „podskakuje”. |
 | **Uzupełnienie zaległego dnia** („Wczoraj”, „Przedwczoraj”) | dokładnie jak Google Tasks: wiersz dnia robi się zielony z ptaszkiem, po ok. 600 ms wygasa i zwija się, a reszta przesuwa się płynnie w górę. Mały wybuch cząsteczek jak wyżej. |
 | **+1 w liczniku tygodniowym, wpłata w celu kwotowym** | ten sam mały wybuch z przycisku; pasek postępu płynnie dojeżdża do nowej wartości, liczby podskakują. |
 | **Potknięcie** | bez cząsteczek i bez zieleni. Spokojna zmiana stanu (krótki fade), nic więcej. |
@@ -164,6 +164,24 @@ czytników ekranu i dla testów.
 - `business-journey.spec.ts` z pokazu nie wymaga zmian; jeśli w trybie demo z animacjami
   coś będzie niestabilne, poprawiamy aplikację, a nie dokładamy czekania w teście.
 - Testy jednostkowe frontendu dziś nie istnieją; nie dodajemy ich w tym zadaniu.
+
+## 7a. Ustalenia po przeglądzie projektu (moje decyzje)
+
+1. **Struktura stanu „zaliczone” się nie zmienia.** Dziś po zaliczeniu oba przyciski zostają
+   (wyłączone), główny ma napis „Dzień N zaliczony”, pole notatki znika, a pojawia się komunikat
+   „Dzień zapisany. Wróć jutro…”. Animujemy dokładnie to przejście: główny przycisk zmienia kolor
+   na zielony z wskakującym ptaszkiem, pole notatki wygasza się i zwija (`AnimatePresence` +
+   `layout`), komunikat wsuwa się. Nie zmieniamy tekstów, ról ani nazw przycisków, więc kroki
+   testów E2E (`Dzień 1 zaliczony` jako wyłączony przycisk, wyłączone „Potknięcie”) zostają.
+2. **Animacja tylko przy przejściu.** Po odświeżeniu strony stan „zaliczone” pokazuje się od razu,
+   bez animacji (`initial={false}` tam, gdzie trzeba). Przy „Potknięciu” to samo przejście, ale
+   bez zieleni, ptaszka i cząsteczek.
+3. **Zaległe dni („Wczoraj”, „Przedwczoraj”).** Po potwierdzeniu zapisu wiersz zostaje lokalnie
+   jeszcze ok. 600 ms w zielonym stanie z ptaszkiem, z **wyłączonymi** przyciskami, potem się
+   zwija. Przy „Ogranicz ruch” (a więc i w testach E2E) nie ma tego przytrzymania: wiersz znika od
+   razu. Przytrzymanie realizujemy timerem, więc warunek na „Ogranicz ruch” jest jawnie w kodzie
+   (wspólny hook `usePrefersReducedMotion` w `lib/motion.ts`), a nie tylko w Motion.
+4. Numer ADR: **ADR-022**.
 
 ## 8. Ograniczenia
 
