@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { celebrationCanvas } from '../helpers/animations'
-import { createTestCredentials, registerViaUi } from '../helpers/auth'
+import { createTestCredentials, navigateToSection, registerViaUi } from '../helpers/auth'
 import { getTodayWarsaw, setGoalCreatedAtInDb, shiftDay } from '../helpers/db'
 import { createGoalViaUi, openAddGoalModal, selectGoalInSwitcher } from '../helpers/goals'
 
@@ -270,5 +270,74 @@ test.describe('Animacje, przejścia i nagrody', () => {
     expect(await page.getByRole('status').count()).toBeLessThanOrEqual(1)
     await expect(page.getByRole('status')).toHaveCount(1)
     await expect(page.getByRole('status')).toContainText('2/3')
+  })
+
+  test('przełączanie celów: zawsze najwyżej jedna karta „Wybrany cel”', async ({ page }) => {
+    const creds = createTestCredentials('anim-switch')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Pierwszy cel',
+      category: 'Zdrowie',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+    await createGoalViaUi(page, {
+      title: 'Drugi cel',
+      category: 'Sport',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+
+    await page
+      .getByRole('navigation', { name: 'Twoje cele' })
+      .locator('button[title="Pierwszy cel"]')
+      .click()
+
+    expect(await page.getByLabel('Wybrany cel').count()).toBeLessThanOrEqual(1)
+    await expect(page.getByLabel('Wybrany cel')).toContainText('Pierwszy cel')
+    await expect(page.getByLabel('Wybrany cel')).toHaveCount(1)
+  })
+
+  test('nawigacja Cele → Profil → Cele działa z przejściem', async ({ page }) => {
+    const creds = createTestCredentials('anim-nav')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Cel do nawigacji',
+      category: 'Kariera',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+
+    await navigateToSection(page, 'Profil')
+    await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible()
+
+    await navigateToSection(page, 'Cele')
+    await expect(page.getByLabel('Wybrany cel')).toContainText('Cel do nawigacji')
+  })
+
+  test('nowy wpis pojawia się w historii, usunięty znika', async ({ page }) => {
+    const creds = createTestCredentials('anim-history')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Treningi siłowe',
+      category: 'Sport',
+      type: 'Licznik tygodniowy',
+      targetValue: '3',
+      visibility: 'Prywatny',
+    })
+
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    const historyCard = page.getByLabel('Historia postępów')
+
+    await progressCard.getByRole('button', { name: '+1' }).click()
+    await expect(historyCard).toContainText('Zaliczone (+1)')
+
+    await historyCard.getByRole('button', { name: /Usuń wpis: Zaliczone \(\+1\)/ }).click()
+    await historyCard.getByRole('button', { name: 'Usuń wpis', exact: true }).click()
+
+    await expect(historyCard).toContainText('Brak zapisanych wpisów')
   })
 })

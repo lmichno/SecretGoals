@@ -1,5 +1,7 @@
 import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { motion } from 'motion/react'
 import { Navigate, Route, Routes } from 'react-router'
+import { enter } from './lib/motion'
 import { Button, Card, IconTile } from './components/ui'
 import { AppLayout } from './components/layout/AppLayout'
 import { AuthProvider } from './context/AuthProvider'
@@ -52,13 +54,19 @@ function AppContent() {
   }
 
   return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route path="/cele" element={<GoalsPage />} />
-        <Route path="/profil" element={<ProfilePage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/cele" replace />} />
-    </Routes>
+    <motion.div
+      key="authenticated-app"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: enter('slow') }}
+    >
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/cele" element={<GoalsPage />} />
+          <Route path="/profil" element={<ProfilePage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/cele" replace />} />
+      </Routes>
+    </motion.div>
   )
 }
 
