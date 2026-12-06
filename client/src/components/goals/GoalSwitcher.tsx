@@ -1,6 +1,8 @@
 import { Plus } from 'lucide-react'
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { GoalPill } from '../ui'
 import type { Goal } from '../../api/goals'
+import { enter, exit } from '../../lib/motion'
 import { pluralDays } from '../../utils/progressFormat'
 
 interface GoalSwitcherProps {
@@ -41,17 +43,29 @@ export function GoalSwitcher({
       aria-label="Twoje cele"
       className="scrollbar-none flex min-w-0 items-center gap-2 overflow-x-auto py-0.5 lg:flex-wrap lg:overflow-visible"
     >
-      {goals.map((g) => (
-        <GoalPill
-          key={g.id}
-          selected={g.id === selectedGoalId}
-          badge={getGoalBadge(g)}
-          onClick={() => onSelectGoal(g.id)}
-          title={g.title}
-        >
-          <span className="block max-w-[140px] truncate lg:max-w-[200px]">{g.title}</span>
-        </GoalPill>
-      ))}
+      <LayoutGroup id="goal-switcher">
+        <AnimatePresence initial={false}>
+          {goals.map((g) => (
+            <motion.div
+              key={g.id}
+              layout
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1, transition: enter('base') }}
+              exit={{ opacity: 0, scale: 0.95, transition: exit('fast') }}
+              className="max-w-full shrink-0"
+            >
+              <GoalPill
+                selected={g.id === selectedGoalId}
+                badge={getGoalBadge(g)}
+                onClick={() => onSelectGoal(g.id)}
+                title={g.title}
+              >
+                <span className="block max-w-[140px] truncate lg:max-w-[200px]">{g.title}</span>
+              </GoalPill>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </LayoutGroup>
 
       {/* „+” na końcu przewijanego paska (mobile); na desktopie jest „Nowy cel” przy tytule */}
       <button

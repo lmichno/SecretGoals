@@ -8,7 +8,7 @@ import type { SubmitProgressOptions, SubmitProgressResult } from '../../hooks/us
 import { celebrateBurst } from '../../lib/celebrate'
 import { BACKFILL_HOLD_MS, SPRING, enter, exit, usePrefersReducedMotion } from '../../lib/motion'
 import { formatBackfillDayPrompt, getTodayDay } from '../../utils/progressFormat'
-import { Button, Card, TextArea, cn } from '../ui'
+import { AnimatedNumber, Button, Card, TextArea, cn } from '../ui'
 import { CustomAmountModal } from './CustomAmountModal'
 
 interface TodayProgressCardProps {
@@ -397,7 +397,7 @@ export function TodayProgressCard({
             −
           </Button>
           <div className="flex-1 text-center font-display text-[28px] font-bold tabular-nums">
-            {thisWeekCount}/{weeklyTarget}
+            <AnimatedNumber value={`${thisWeekCount}/${weeklyTarget}`} />
           </div>
           <Button
             disabled={submitting}

@@ -10,7 +10,17 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
-import { Badge, Button, Card, IconTile, Overline, ProgressBar, StatTile, cn } from '../ui'
+import {
+  AnimatedNumber,
+  Badge,
+  Button,
+  Card,
+  IconTile,
+  Overline,
+  ProgressBar,
+  StatTile,
+  cn,
+} from '../ui'
 import { ApiError } from '../../api/client'
 import {
   CATEGORY_LABELS,
@@ -344,16 +354,15 @@ export function GoalCard({ goal, entries, onGoalArchived, onGoalDeleted }: GoalC
           <Icon size={30} />
         </IconTile>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span
+          <AnimatedNumber
+            value={content.big}
             className={cn(
-              'font-display font-extrabold break-words tabular-nums',
+              'origin-left self-start font-display font-extrabold break-words tabular-nums',
               content.big.length > 8
                 ? 'text-[clamp(26px,7.5vw,44px)] leading-[1.02] lg:text-[clamp(32px,3.2vw,52px)]'
                 : 'text-stat lg:text-stat-lg'
             )}
-          >
-            {content.big}
-          </span>
+          />
           <span className="mt-1 text-ui break-words text-muted">
             {content.bigLabel}
             {content.backfillNote && (

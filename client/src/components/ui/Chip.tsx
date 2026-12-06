@@ -1,34 +1,60 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
+import { motion } from 'motion/react'
+import { SPRING, enter } from '../../lib/motion'
+import { AnimatedNumber } from './AnimatedNumber'
 import { cn } from './cn'
 
-interface GoalPillProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+type MotionSafeButtonProps = Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart'
+>
+
+interface GoalPillProps extends MotionSafeButtonProps {
   selected: boolean
   /** Krótka wartość po prawej: „18 dni”, „40%”, „1/3”. */
   badge?: ReactNode
 }
 
 /** Przycisk w przełączniku celów u góry ekranu Cele. */
-export function GoalPill({ selected, badge, className, children, ...rest }: GoalPillProps) {
+export function GoalPill({
+  selected,
+  badge,
+  className,
+  children,
+  disabled,
+  ...rest
+}: GoalPillProps) {
   return (
-    <button
+    <motion.button
       type="button"
       aria-pressed={selected}
+      disabled={disabled}
+      whileTap={disabled ? undefined : { scale: 0.97 }}
+      transition={enter('fast')}
       className={cn(
-        'flex h-11 max-w-full shrink-0 items-center gap-2 rounded-control border px-3.5 text-ui cursor-pointer',
+        'relative flex h-11 max-w-full shrink-0 cursor-pointer items-center gap-2 rounded-control border px-3.5 text-ui',
         selected
-          ? 'border-accent bg-accent-subtle font-semibold text-text'
+          ? 'border-transparent font-semibold text-text'
           : 'border-border bg-surface font-medium text-text-secondary',
         className
       )}
       {...rest}
     >
-      <span className="min-w-0">{children}</span>
+      {selected && (
+        <motion.span
+          layoutId="sg-goal-pill"
+          aria-hidden="true"
+          transition={SPRING}
+          className="pointer-events-none absolute -inset-px rounded-control border border-accent bg-accent-subtle"
+        />
+      )}
+      <span className="relative min-w-0">{children}</span>
       {badge !== undefined && (
-        <Badge tone={selected ? 'accent' : 'neutral'} className="shrink-0">
-          {badge}
+        <Badge tone={selected ? 'accent' : 'neutral'} className="relative shrink-0">
+          {typeof badge === 'string' ? <AnimatedNumber value={badge} /> : badge}
         </Badge>
       )}
-    </button>
+    </motion.button>
   )
 }
 

@@ -1,10 +1,17 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { motion } from 'motion/react'
+import { enter } from '../../lib/motion'
 import { cn } from './cn'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'support' | 'danger'
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl'
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+type MotionSafeButtonProps = Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart'
+>
+
+interface ButtonProps extends MotionSafeButtonProps {
   variant?: ButtonVariant
   size?: ButtonSize
   /** Ikona z lucide-react, np. <Check size={18} />. */
@@ -43,13 +50,17 @@ export function Button({
   className,
   children,
   type = 'button',
+  disabled,
   ...rest
 }: ButtonProps) {
   return (
-    <button
+    <motion.button
       type={type}
+      disabled={disabled}
+      whileTap={disabled ? undefined : { scale: 0.97 }}
+      transition={enter('fast')}
       className={cn(
-        'inline-flex items-center justify-center whitespace-nowrap font-sans cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed',
+        'inline-flex cursor-pointer items-center justify-center whitespace-nowrap font-sans transition-[color,background-color,border-color,opacity,filter] disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         sizes[size],
         block && 'w-full',
@@ -59,7 +70,7 @@ export function Button({
     >
       {icon}
       {children}
-    </button>
+    </motion.button>
   )
 }
 
