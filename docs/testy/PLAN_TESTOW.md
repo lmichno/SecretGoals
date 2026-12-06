@@ -1,6 +1,6 @@
 # Plan testów SecretGoals
 
-Autorzy: Łukasz Michno, Aleksandra Nowak · wersja 2.1 z 05.12.2026
+Autorzy: Łukasz Michno, Aleksandra Nowak · wersja 2.2 z 06.12.2026
 
 Dokument opisuje, jak testujemy aplikację na czterech poziomach: jednostkowym, komponentowym
 (integracyjnym API), wydajnościowym i akceptacyjnym (UAT przez interfejs). Dla każdego poziomu
@@ -31,11 +31,11 @@ bezpieczeństwo poza tym, co wynika z kryteriów US01 (np. pentesty), dostępno�
 | Jednostkowe | czyste funkcje i pojedyncze moduły bez bazy i HTTP | Vitest, `vi.mock` | `server/test/unit/` | zrobione: 133 testy |
 | Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 102 testy (US01, US02, US03, health; łącznie 235 testów z jednostkowymi) |
 | Wydajnościowe | czas odpowiedzi, odsetek błędów i skalowanie z rozmiarem danych pod obciążeniem | k6 (ADR-021) | `server/perf/` | zrobione: 7 scenariuszy – 6 zaliczonych, 1 świadomie niezaliczony dla logowania ([wyniki](WYNIKI_WYDAJNOSCI.md), [snapshot](snapshots/perf-summary.json)) |
-| Akceptacyjne (UAT przez UI) | pełny scenariusz biznesowy oraz kryteria akceptacji US01–US03 w przeglądarce (telefon i komputer) | Playwright (ADR-021) + sesja z osobami spoza zespołu | `e2e/` | automatyczne zrobione: 15 scenariuszy × 2 rozdzielczości = 30 testów ([wyniki](WYNIKI_UAT.md), [snapshot](snapshots/uat-results.txt)); sesja ręczna zaplanowana |
+| Akceptacyjne (UAT przez UI) | pełny scenariusz biznesowy, kryteria akceptacji US01–US03 oraz animacje i nagrody w przeglądarce (telefon i komputer) | Playwright (ADR-021) + sesja z osobami spoza zespołu | `e2e/` | automatyczne zrobione: 29 scenariuszy × 2 rozdzielczości = 58 testów (`reducedMotion: 'reduce'` domyślnie, `animacje.spec.ts` i `test:e2e:demo` z pełnymi animacjami; [wyniki](WYNIKI_UAT.md), [snapshot](snapshots/uat-results.txt)); sesja ręczna zaplanowana |
 
 Uruchamianie:
 - w `server/`: `npm test` (wszystko – 235 testów), `npm run test:unit`, `npm run test:api`, `npm run test:coverage` (z raportem pokrycia w `server/coverage/`),
-- w katalogu głównym (wymaga jednorazowego `npx playwright install chromium`, na Linuxie `npx playwright install --with-deps chromium`): `npm run test:e2e` (Playwright na `mobile` i `desktop`), `npm run test:e2e:mobile`, `npm run test:e2e:desktop`, `npm run test:e2e:ui`,
+- w katalogu głównym (wymaga jednorazowego `npx playwright install chromium`, na Linuxie `npx playwright install --with-deps chromium`): `npm run test:e2e` (Playwright na `mobile` i `desktop`), `npm run test:e2e:mobile`, `npm run test:e2e:desktop`, `npm run test:e2e:ui`, `npm run test:e2e:demo` (pokaz z pełnymi animacjami),
 - w katalogu głównym (wymaga lokalnej instalacji `k6` – instrukcja dla Windows, macOS i Linuxa w [WYNIKI_WYDAJNOSCI.md](WYNIKI_WYDAJNOSCI.md#5-jak-odtworzyć-pomiary)): `npm run perf` (pełny zestaw) lub `npm run perf:smoke` (szybka weryfikacja).
 
 ## 3. Testy jednostkowe
@@ -135,20 +135,22 @@ z punktu widzenia użytkownika, w prawdziwej przeglądarce, na telefonie (`375×
 (`1440×900`).
 
 **Stan części automatycznej:** wdrożone w `e2e/` (`npm run test:e2e`, decyzja w ADR-021).
-Szczegółowy raport z pełnego uruchomienia (05.12.2026) znajduje się w [WYNIKI_UAT.md](WYNIKI_UAT.md),
+Szczegółowy raport z pełnego uruchomienia (06.12.2026) znajduje się w [WYNIKI_UAT.md](WYNIKI_UAT.md),
 a surowy wynik reportera w [snapshots/uat-results.txt](snapshots/uat-results.txt).
 
 **Część automatyczna: Playwright.** Konfiguracja (`playwright.config.ts`) uruchamia przez
 `webServer` odizolowany backend Express (`127.0.0.1:5055`) na świeżej bazie `server/prisma/e2e.db`
 (tworzonej z migracji przez `e2e/startServer.ts` uruchamiany przez `tsx`, bez naruszania `dev.db`
 i `test.db`) oraz klienta Vite (`127.0.0.1:5175`). Każdy scenariusz przechodzi w dwóch projektach:
-`mobile` (`375×812`, `isMobile: true`, `hasTouch: true`) i `desktop` (`1440×900`). Przy błędzie
-zapisywane są ślad (`trace`), zrzut ekranu i nagranie wideo, a raport HTML trafia do
-`e2e/playwright-report/`.
+`mobile` (`375×812`, `isMobile: true`, `hasTouch: true`) i `desktop` (`1440×900`). Domyślny
+zestaw działa w trybie `reducedMotion: 'reduce'` (stabilność bez zależności od czasu trwania
+animacji), natomiast dedykowany plik `animacje.spec.ts` oraz pokaz `npm run test:e2e:demo`
+uruchamiają się z `reducedMotion: 'no-preference'`. Przy błędzie zapisywane są ślad (`trace`),
+zrzut ekranu i nagranie wideo, a raport HTML trafia do `e2e/playwright-report/`.
 
-| Plik / Scenariusz | Kroki | Oczekiwany wynik | Wynik (05.12.2026) |
+| Plik / Scenariusz | Kroki | Oczekiwany wynik | Wynik (06.12.2026) |
 | --- | --- | --- | --- |
-| `business-journey.spec.ts` (pełny cykl E2E) | rejestracja z podglądem aliasu → powitanie i `reload` → seria dzienna z notatką i cofnięciem → cel kwotowy (kamień milowy 50% + „Pochwal się” + ukończenie 100%) → licznik tygodniowy prywatny (`+1`/`−`) → archiwizacja i usunięcie → `/profil`, wylogowanie i ponowne logowanie | pełny cykl biznesowy US01–US03 działa spójnie i utrwala dane w bazie | **PASS** (mobile + desktop) |
+| `business-journey.spec.ts` (pełny cykl E2E) | rejestracja z podglądem aliasu → powitanie i `reload` → seria dzienna z notatką i cofnięciem → cel kwotowy (kamień milowy 50% + „Pochwal się” + ukończenie 100%) → licznik tygodniowy prywatny (`+1`/`−`) → archiwizacja i usunięcie → `/profil`, wylogowanie i ponowne logowanie | pełny cykl biznesowy US01–US03 działa spójnie i utrwala dane w bazie | **PASS** (mobile + desktop + demo) |
 | `us01-auth.spec.ts`: US01 sc. 1 | rejestracja poprawnym e-mailem i hasłem | ekran powitalny z aliasem, sesja zostaje po odświeżeniu | **PASS** (mobile + desktop) |
 | `us01-auth.spec.ts`: US01 błędy | niepoprawne pola rejestracji, zajęty e-mail (także wielkie litery), złe dane logowania | komunikaty pod polami / alert 401, brak przejścia dalej | **PASS** (mobile + desktop) |
 | `us01-auth.spec.ts`: US01 sc. 2 (bieżący UI) | sprawdzenie `/cele` i `/profil` po zalogowaniu *(pełny podgląd profilu innej osoby dojdzie z US04–US05)* | widoczny anonimowy alias, brak adresu e-mail w treści strony | **PASS** (mobile + desktop) |
@@ -159,13 +161,14 @@ zapisywane są ślad (`trace`), zrzut ekranu i nagranie wideo, a raport HTML tra
 | `us03-progress.spec.ts`: seria dzienna i notatki | potknięcie z notatką, blokada duplikatu, usunięcie z historii (z potwierdzeniem), zaliczenie dnia | aktualizacja serii, blokada ponownego zapisu tego samego dnia, spójna historia | **PASS** (mobile + desktop) |
 | `us03-progress.spec.ts`: cel kwotowy 100% i cofanie | walidacja własnej kwoty (`0`), wpłata 100%, cofnięcie wpłaty z historii (z potwierdzeniem) | automatyczne ukończenie celu (modal „Cel osiągnięty”), cofnięcie otwiera cel ponownie | **PASS** (mobile + desktop) |
 | `us03-progress.spec.ts`: backfill i termin | uzupełnienie zapomnianego dnia („Wczoraj”), baner po minięciu terminu (`DeadlineBanner`) | uzupełnienie zwiększa serię do `1 dzień z rzędu`; przedłużenie lub zakończenie zamyka baner terminu | **PASS** (mobile + desktop) |
+| `animacje.spec.ts`: nagrody, przejścia i „Ogranicz ruch” (14 scenariuszy) | zmiana `reducedMotion` w locie, cząsteczki przy zaliczeniu dnia / kamieniu milowym 50% / konfetti 100%, brak cząsteczek przy potknięciu i błędzie 500, przytrzymanie i zwinięcie zaległego dnia, podwójne kliknięcie, „Cofnij” w trakcie animacji, modal „Nowy cel”, zastępowanie toastu, przełączanie celów i nawigacji bez dublowania ról ARIA, dodanie i usunięcie wpisu z historii | nagrody odpalają się po sukcesie i sprzątają canvas, przejścia nie dublują ról ARIA, w trybie `reduce` brak cząsteczek i błędów w konsoli | **PASS** (mobile + desktop) |
 
 **Część ręczna: sesja UAT.** 3–5 osób spoza zespołu dostaje zadania z map podróży użytkownika
 (`docs/user_journey`) bez instrukcji obsługi. Zapisujemy, czy zadanie się udało, ile trwało i gdzie
 osoba się zawahała. Wyniki porównamy z punktami bólu z map podróży.
 
 **Kryterium zaliczenia:** wszystkie scenariusze Playwright przechodzą w obu rozdzielczościach
-(**spełnione: 30/30 PASS**), a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
+(**spełnione: 58/58 PASS**), a w sesji ręcznej co najmniej 80% zadań kończy się sukcesem bez pomocy.
 
 ## 7. Kryteria wejścia i wyjścia
 
@@ -186,5 +189,6 @@ osoba się zawahała. Wyniki porównamy z punktami bólu z map podróży.
 | 3.12.2026 | testy jednostkowe i komponentowe US03 (reguły z ADR-019) |
 | 4.12.2026 | pierwsza wersja testów wydajnościowych k6 ([WYNIKI_WYDAJNOSCI.md](WYNIKI_WYDAJNOSCI.md)) oraz automatycznych testów UAT Playwright dla US01–US03 ([WYNIKI_UAT.md](WYNIKI_UAT.md)) |
 | 5.12.2026 | testy API dla ADR-020 (`DELETE /api/goals/:id`, łącznie 235 testów), migracja scenariuszy k6 i `startServer` do TS, poprawki po code review, ADR-021 oraz zarchiwizowane snapshoty wyników w `docs/testy/snapshots/` |
+| 6.12.2026 | wdrożenie animacji, przejść i nagród (ADR-022), tryb `reducedMotion: 'reduce'` dla testów funkcjonalnych, 14 nowych scenariuszy E2E w `animacje.spec.ts` (łącznie **58/58 PASS**) oraz weryfikacja trybu pokazu `npm run test:e2e:demo` z pełnymi animacjami |
 | do prezentacji (13.12.2026) | sesja ręczna UAT z 3–5 osobami spoza zespołu i podsumowanie obserwacji |
 | później | testy dla US04–US05, uruchamianie testów w CI przy każdym PR |

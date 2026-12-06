@@ -150,6 +150,42 @@ Każdy element ma swój stopień. Nie używamy `rounded`, `rounded-lg`, `rounded
   (`grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))]`), w Społeczności trzecia kolumna z komentarzami (320 px).
 - Feed Społeczności to pełnoekranowe wpisy z `scroll-snap-type: y mandatory`, także na desktopie.
 
+## Ruch
+
+Animacje i przejścia korzystają wyłącznie z `motion/react` oraz wspólnych presetów w
+[`client/src/lib/motion.ts`](../../client/src/lib/motion.ts). Cząsteczki odpala wyłącznie
+[`client/src/lib/celebrate.ts`](../../client/src/lib/celebrate.ts) dopiero po potwierdzonym
+zapisie postępu przez serwer.
+
+### Presety czasu i krzywych
+
+| Preset   | Wartość                          | Użycie                                                    |
+| :------- | :------------------------------- | :-------------------------------------------------------- |
+| `fast`   | `150 ms`                         | przyciski, wskaźniki, drobne zmiany                       |
+| `base`   | `220 ms`                         | wejścia/wyjścia kart, toastów, wpisów, przejścia stron    |
+| `slow`   | `350 ms`                         | modale, paski postępu, zwijanie zaliczonego dnia          |
+| `spring` | sprężyna (`bounce: 0.15`, 0.4 s) | wskaźnik wybranego celu (`layoutId`), ptaszek zaliczenia  |
+
+- Wejścia używają krzywej `easeOut` (`[0.22, 1, 0.36, 1]`), wyjścia `easeIn` (`[0.4, 0, 1, 1]`) w
+  ok. 70% czasu wejścia.
+- Przesunięcia są małe (8–16 px), bez obrotów i skalowania powyżej `1.05` poza nagrodami.
+- Animujemy wyłącznie `opacity`, `transform` (`x`, `y`, `scale`, `scaleX`) oraz wysokość/układ
+  przez `layout` i `AnimatePresence`.
+- Przy `prefers-reduced-motion: reduce` ustawiamy globalnie `MotionGlobalConfig.skipAnimations = true`
+  i nie tworzymy canvasu cząsteczek.
+
+### Stopniowanie nagród
+
+| Zdarzenie                                     | Nagroda                                                                                                     |
+| :-------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| **Zaliczenie dnia** (seria dzienna, dziś)     | mały wybuch zielonych cząsteczek (`accent*`) z przycisku, wskakujący ptaszek, zwinięcie notatki, podskok liczb |
+| **Uzupełnienie zaległego dnia** (backfill)    | mały wybuch cząsteczek, przytrzymanie wiersza przez `600 ms` w zielonym stanie z ptaszkiem, potem zwinięcie |
+| **+1 w liczniku tygodniowym / wpłata kwoty**  | mały wybuch cząsteczek z przycisku, płynny `scaleX` paska postępu, podskok liczb                            |
+| **Potknięcie**                                | bez cząsteczek i bez zieleni; spokojne przejście stanu                                                      |
+| **Kamień milowy** (modal)                     | wjazd/skala modala + średni wybuch zielonych cząsteczek zza modala                                          |
+| **Ukończenie celu 100%** (modal)              | dwie boczne salwy konfetti z tokenami `accent*` i `support`                                                 |
+| **Cofnij** (toast)                            | płynne odwrócenie stanu bez nagrody                                                                          |
+
 ## Komponenty (`client/src/components/ui`)
 
 Import: `import { Button, Card } from '../components/ui'`.

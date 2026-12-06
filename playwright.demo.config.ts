@@ -18,6 +18,7 @@ export default defineConfig({
       name: 'demo',
       use: {
         ...desktop?.use,
+        reducedMotion: 'no-preference',
         headless: false,
         launchOptions: { slowMo: 500 },
       },

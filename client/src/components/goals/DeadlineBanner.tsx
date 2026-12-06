@@ -1,7 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Archive, Calendar, Check, Loader2 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { ApiError } from '../../api/client'
 import { apiUpdateGoal, type Goal } from '../../api/goals'
+import { enter, exit } from '../../lib/motion'
 import { formatTargetDate, getTodayDay } from '../../utils/progressFormat'
 import { Button, Card, Overline, TextField } from '../ui'
 
@@ -34,8 +36,7 @@ export function DeadlineBanner({ goal, onGoalUpdated, onGoalArchived }: Deadline
 
   const todayStr = useMemo(() => getTodayDay(), [])
   const maxDateStr = useMemo(() => getMaxDateString(todayStr), [todayStr])
-
-  if (!goal.stats.deadlinePassed || goal.status !== 'active') return null
+  const showBanner = Boolean(goal.stats.deadlinePassed && goal.status === 'active')
 
   const deadlineLabel = goal.targetDate ? formatTargetDate(goal.targetDate) : ''
 
@@ -95,162 +96,174 @@ export function DeadlineBanner({ goal, onGoalUpdated, onGoalArchived }: Deadline
   }
 
   return (
-    <Card
-      aria-label="Decyzja po terminie celu"
-      className="gap-3.5 border-border-strong px-5 py-[18px]"
-    >
-      <div className="flex flex-col gap-1">
-        <Overline>Termin celu</Overline>
-        <p className="m-0 text-body leading-[1.45] text-text">
-          Minął zaplanowany termin{deadlineLabel ? ` (${deadlineLabel})` : ''}. Co chcesz teraz
-          zrobić?
-        </p>
-        <p className="m-0 text-small leading-[1.45] text-muted">
-          Możesz spokojnie przedłużyć termin, uznać cel za zakończony albo zarchiwizować go na
-          później.
-        </p>
-      </div>
-
-      {bannerError && (
-        <p
-          role="alert"
-          className="m-0 rounded-control border border-danger-border bg-danger-soft px-3 py-2 text-small text-danger"
+    <AnimatePresence>
+      {showBanner && (
+        <motion.div
+          key={`deadline-${goal.id}`}
+          layout
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0, transition: enter('base') }}
+          exit={{ opacity: 0, y: -8, transition: exit('fast') }}
         >
-          {bannerError}
-        </p>
-      )}
-
-      {mode === 'idle' && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            size="md"
-            disabled={submitting}
-            icon={<Calendar size={16} aria-hidden="true" />}
-            onClick={() => {
-              setBannerError(null)
-              setDateError(undefined)
-              setMode('extend')
-            }}
+          <Card
+            aria-label="Decyzja po terminie celu"
+            className="gap-3.5 border-border-strong px-5 py-[18px]"
           >
-            Przedłuż termin
-          </Button>
-          <Button
-            variant="outline"
-            size="md"
-            disabled={submitting}
-            icon={
-              submitting ? (
-                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Check size={16} aria-hidden="true" />
-              )
-            }
-            onClick={() => void runUpdate({ status: 'completed' })}
-          >
-            Zakończ cel
-          </Button>
-          <Button
-            variant="ghost"
-            size="md"
-            disabled={submitting}
-            icon={<Archive size={16} aria-hidden="true" />}
-            onClick={() => {
-              setBannerError(null)
-              setMode('confirm-archive')
-            }}
-          >
-            Zarchiwizuj
-          </Button>
-        </div>
-      )}
+            <div className="flex flex-col gap-1">
+              <Overline>Termin celu</Overline>
+              <p className="m-0 text-body leading-[1.45] text-text">
+                Minął zaplanowany termin{deadlineLabel ? ` (${deadlineLabel})` : ''}. Co chcesz
+                teraz zrobić?
+              </p>
+              <p className="m-0 text-small leading-[1.45] text-muted">
+                Możesz spokojnie przedłużyć termin, uznać cel za zakończony albo zarchiwizować go na
+                później.
+              </p>
+            </div>
 
-      {mode === 'extend' && (
-        <form onSubmit={handleSaveNewDate} noValidate className="flex flex-col gap-3">
-          <TextField
-            label="Nowy termin"
-            id="sg-extend-deadline"
-            type="date"
-            min={todayStr}
-            max={maxDateStr}
-            value={newDate}
-            disabled={submitting}
-            error={dateError}
-            onChange={(e) => {
-              setNewDate(e.target.value)
-              if (dateError) setDateError(undefined)
-            }}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              disabled={submitting}
-              icon={
-                submitting ? (
-                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Check size={16} strokeWidth={2.5} aria-hidden="true" />
-                )
-              }
-            >
-              Zapisz termin
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={submitting}
-              onClick={() => void runUpdate({ targetDate: null })}
-            >
-              Usuń termin
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              disabled={submitting}
-              onClick={() => setMode('idle')}
-            >
-              Anuluj
-            </Button>
-          </div>
-        </form>
-      )}
+            {bannerError && (
+              <p
+                role="alert"
+                className="m-0 rounded-control border border-danger-border bg-danger-soft px-3 py-2 text-small text-danger"
+              >
+                {bannerError}
+              </p>
+            )}
 
-      {mode === 'confirm-archive' && (
-        <div className="flex flex-col gap-3 rounded-tile bg-surface-2 p-3.5">
-          <p className="m-0 text-small leading-[1.45] text-text-secondary">
-            Zarchiwizowany cel zniknie z listy Twoich celów i zwolni miejsce na nowy cel.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              size="md"
-              disabled={submitting}
-              icon={
-                submitting ? (
-                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Archive size={16} aria-hidden="true" />
-                )
-              }
-              onClick={() => void runUpdate({ status: 'archived' }, true)}
-            >
-              Tak, zarchiwizuj
-            </Button>
-            <Button
-              variant="outline"
-              size="md"
-              disabled={submitting}
-              onClick={() => setMode('idle')}
-            >
-              Anuluj
-            </Button>
-          </div>
-        </div>
+            {mode === 'idle' && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  disabled={submitting}
+                  icon={<Calendar size={16} aria-hidden="true" />}
+                  onClick={() => {
+                    setBannerError(null)
+                    setDateError(undefined)
+                    setMode('extend')
+                  }}
+                >
+                  Przedłuż termin
+                </Button>
+                <Button
+                  variant="outline"
+                  size="md"
+                  disabled={submitting}
+                  icon={
+                    submitting ? (
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Check size={16} aria-hidden="true" />
+                    )
+                  }
+                  onClick={() => void runUpdate({ status: 'completed' })}
+                >
+                  Zakończ cel
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="md"
+                  disabled={submitting}
+                  icon={<Archive size={16} aria-hidden="true" />}
+                  onClick={() => {
+                    setBannerError(null)
+                    setMode('confirm-archive')
+                  }}
+                >
+                  Zarchiwizuj
+                </Button>
+              </div>
+            )}
+
+            {mode === 'extend' && (
+              <form onSubmit={handleSaveNewDate} noValidate className="flex flex-col gap-3">
+                <TextField
+                  label="Nowy termin"
+                  id="sg-extend-deadline"
+                  type="date"
+                  min={todayStr}
+                  max={maxDateStr}
+                  value={newDate}
+                  disabled={submitting}
+                  error={dateError}
+                  onChange={(e) => {
+                    setNewDate(e.target.value)
+                    if (dateError) setDateError(undefined)
+                  }}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    disabled={submitting}
+                    icon={
+                      submitting ? (
+                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                      )
+                    }
+                  >
+                    Zapisz termin
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    disabled={submitting}
+                    onClick={() => void runUpdate({ targetDate: null })}
+                  >
+                    Usuń termin
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    disabled={submitting}
+                    onClick={() => setMode('idle')}
+                  >
+                    Anuluj
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {mode === 'confirm-archive' && (
+              <div className="flex flex-col gap-3 rounded-tile bg-surface-2 p-3.5">
+                <p className="m-0 text-small leading-[1.45] text-text-secondary">
+                  Zarchiwizowany cel zniknie z listy Twoich celów i zwolni miejsce na nowy cel.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    disabled={submitting}
+                    icon={
+                      submitting ? (
+                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Archive size={16} aria-hidden="true" />
+                      )
+                    }
+                    onClick={() => void runUpdate({ status: 'archived' }, true)}
+                  >
+                    Tak, zarchiwizuj
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="md"
+                    disabled={submitting}
+                    onClick={() => setMode('idle')}
+                  >
+                    Anuluj
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Card>
+        </motion.div>
       )}
-    </Card>
+    </AnimatePresence>
   )
 }

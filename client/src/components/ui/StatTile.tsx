@@ -1,3 +1,4 @@
+import { AnimatedNumber } from './AnimatedNumber'
 import { cn } from './cn'
 
 interface StatTileProps {
@@ -18,9 +19,10 @@ export function StatTile({ value, label, tone = 'neutral', className }: StatTile
         className
       )}
     >
-      <span className="font-display text-[clamp(15px,4.5vw,20px)] leading-tight font-bold break-words tabular-nums">
-        {value}
-      </span>
+      <AnimatedNumber
+        value={value}
+        className="origin-left self-start font-display text-[clamp(15px,4.5vw,20px)] leading-tight font-bold break-words tabular-nums"
+      />
       <span
         className={cn(
           'text-tiny leading-[1.3] break-words',

@@ -1,3 +1,5 @@
+import { motion } from 'motion/react'
+import { enter } from '../../lib/motion'
 import { cn } from './cn'
 
 interface ProgressBarProps {
@@ -20,7 +22,12 @@ export function ProgressBar({ value, label, className }: ProgressBarProps) {
       )}
       <span className="sr-only">Postęp: {pct}%</span>
       <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-surface-3">
-        <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+        <motion.div
+          className="h-full w-full origin-left rounded-full bg-accent"
+          initial={false}
+          animate={{ scaleX: pct / 100 }}
+          transition={enter('slow')}
+        />
       </div>
     </div>
   )
