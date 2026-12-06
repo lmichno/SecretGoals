@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { celebrationCanvas } from '../helpers/animations'
 import { createTestCredentials, registerViaUi } from '../helpers/auth'
-import { createGoalViaUi } from '../helpers/goals'
+import { getTodayWarsaw, setGoalCreatedAtInDb, shiftDay } from '../helpers/db'
+import { createGoalViaUi, selectGoalInSwitcher } from '../helpers/goals'
 
 test.use({ reducedMotion: 'no-preference' })
 
@@ -24,5 +25,183 @@ test.describe('Animacje, przejścia i nagrody', () => {
 
     await expect(progressCard.getByRole('button', { name: 'Dzień 1 zaliczony' })).toBeDisabled()
     await expect(celebrationCanvas(page)).toHaveCount(0)
+  })
+
+  test('zaliczenie dnia: cząsteczki pojawiają się i znikają, przycisk w stanie zaliczonym', async ({
+    page,
+  }) => {
+    const creds = createTestCredentials('anim-day')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Czytanie rano',
+      category: 'Kariera',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    await progressCard.getByRole('button', { name: 'Zaliczone na dziś' }).click()
+
+    await expect(celebrationCanvas(page)).toHaveCount(1)
+    await expect(progressCard.getByRole('button', { name: 'Dzień 1 zaliczony' })).toBeDisabled()
+    await expect(progressCard).toContainText('Dzień zapisany. Wróć jutro, żeby przedłużyć serię.')
+    await expect(progressCard.locator('#sg-progress-note')).toHaveCount(0)
+    await expect(celebrationCanvas(page)).toHaveCount(0)
+  })
+
+  test('potknięcie nie odpala cząsteczek', async ({ page }) => {
+    const creds = createTestCredentials('anim-slip')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Bez cukru',
+      category: 'Zdrowie',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    await progressCard.getByRole('button', { name: 'Potknięcie' }).click()
+
+    await expect(
+      progressCard.getByRole('button', { name: 'Dziś zapisano potknięcie' })
+    ).toBeDisabled()
+    await expect(celebrationCanvas(page)).toHaveCount(0)
+  })
+
+  test('zaległy dzień: zielony ptaszek, potem wiersz znika', async ({ page }) => {
+    const creds = createTestCredentials('anim-backfill')
+    const yesterday = shiftDay(getTodayWarsaw(), -1)
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Nauka słówek',
+      category: 'Kariera',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+
+    setGoalCreatedAtInDb(creds.email, 'Nauka słówek', yesterday)
+    await page.reload()
+
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    await expect(progressCard).toContainText('Wczoraj nie zaznaczyłeś. Było zaliczone?')
+    await progressCard.getByRole('button', { name: 'Tak, zaliczone' }).click()
+
+    await expect(progressCard.getByRole('button', { name: 'Tak, zaliczone' })).toBeDisabled()
+    await expect(celebrationCanvas(page)).toHaveCount(1)
+    await expect(progressCard).not.toContainText('Wczoraj nie zaznaczyłeś. Było zaliczone?')
+    await expect(celebrationCanvas(page)).toHaveCount(0)
+  })
+
+  test('podwójne kliknięcie zapisuje jeden dzień', async ({ page }) => {
+    const creds = createTestCredentials('anim-dblclick')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Spacer po pracy',
+      category: 'Sport',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    await progressCard.getByRole('button', { name: 'Zaliczone na dziś' }).dblclick()
+
+    await expect(progressCard.getByRole('button', { name: 'Dzień 1 zaliczony' })).toBeDisabled()
+    await expect(page.getByLabel('Historia postępów').getByText('Dzień zaliczony')).toHaveCount(1)
+  })
+
+  test('Cofnij w trakcie animacji przywraca przyciski', async ({ page }) => {
+    const creds = createTestCredentials('anim-undo')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Rozciąganie',
+      category: 'Sport',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    await progressCard.getByRole('button', { name: 'Zaliczone na dziś' }).click()
+
+    await page.getByRole('status').getByRole('button', { name: 'Cofnij' }).click()
+
+    await expect(progressCard.getByRole('button', { name: 'Zaliczone na dziś' })).toBeEnabled()
+    await expect(progressCard.locator('#sg-progress-note')).toBeVisible()
+  })
+
+  test('błąd zapisu: brak cząsteczek, jest komunikat błędu', async ({ page }) => {
+    const creds = createTestCredentials('anim-error')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Poranny bieg',
+      category: 'Sport',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+
+    await page.route('**/api/goals/*/progress', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'Błąd serwera' }),
+          })
+        : route.continue()
+    )
+
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    await progressCard.getByRole('button', { name: 'Zaliczone na dziś' }).click()
+
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(celebrationCanvas(page)).toHaveCount(0)
+  })
+
+  test('przełączenie celu w trakcie przytrzymania zaległego dnia nie sypie błędami', async ({
+    page,
+  }) => {
+    const creds = createTestCredentials('anim-switch-hold')
+    const yesterday = shiftDay(getTodayWarsaw(), -1)
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Cel pierwszy',
+      category: 'Zdrowie',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+    await createGoalViaUi(page, {
+      title: 'Cel drugi',
+      category: 'Sport',
+      type: 'Seria dzienna',
+      visibility: 'Prywatny',
+    })
+
+    setGoalCreatedAtInDb(creds.email, 'Cel pierwszy', yesterday)
+    await page.reload()
+
+    await selectGoalInSwitcher(page, 'Cel pierwszy')
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    await expect(progressCard).toContainText('Wczoraj nie zaznaczyłeś. Było zaliczone?')
+
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+    })
+
+    await progressCard.getByRole('button', { name: 'Tak, zaliczone' }).click()
+    await page
+      .getByRole('navigation', { name: 'Twoje cele' })
+      .locator('button[title="Cel drugi"]')
+      .click()
+
+    await expect(page.getByLabel('Wybrany cel')).toContainText('Cel drugi')
+    await expect(celebrationCanvas(page)).toHaveCount(0)
+    expect(errors).toEqual([])
   })
 })
