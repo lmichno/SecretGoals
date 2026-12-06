@@ -144,10 +144,10 @@ export function celebrateGoalComplete(): void {
 
   const colors = readThemeColors(true)
   const shared: Options = {
-    particleCount: 90,
+    particleCount: 75,
     spread: 70,
     startVelocity: 45,
-    ticks: 220,
+    ticks: 150,
     colors: colors.length > 0 ? colors : undefined,
   }
 

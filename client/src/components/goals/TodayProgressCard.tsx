@@ -483,8 +483,9 @@ export function TodayProgressCard({
         )}
       </AnimatePresence>
 
-      {goal.type === 'amount' && isAmountModalOpen && (
+      {goal.type === 'amount' && (
         <CustomAmountModal
+          isOpen={isAmountModalOpen}
           goal={goal}
           initialNote={note}
           initialShareNote={shareNote}

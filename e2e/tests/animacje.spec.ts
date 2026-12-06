@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { celebrationCanvas } from '../helpers/animations'
 import { createTestCredentials, registerViaUi } from '../helpers/auth'
 import { getTodayWarsaw, setGoalCreatedAtInDb, shiftDay } from '../helpers/db'
-import { createGoalViaUi, selectGoalInSwitcher } from '../helpers/goals'
+import { createGoalViaUi, openAddGoalModal, selectGoalInSwitcher } from '../helpers/goals'
 
 test.use({ reducedMotion: 'no-preference' })
 
@@ -203,5 +203,72 @@ test.describe('Animacje, przejścia i nagrody', () => {
     await expect(page.getByLabel('Wybrany cel')).toContainText('Cel drugi')
     await expect(celebrationCanvas(page)).toHaveCount(0)
     expect(errors).toEqual([])
+  })
+
+  test('modal „Nowy cel” otwiera się i zamyka z animacją', async ({ page }) => {
+    const creds = createTestCredentials('anim-modal')
+    await registerViaUi(page, creds)
+
+    await openAddGoalModal(page)
+    await page
+      .getByRole('dialog', { name: 'Nowy cel' })
+      .getByRole('button', { name: 'Zamknij formularz' })
+      .click()
+
+    await expect(page.getByRole('dialog', { name: 'Nowy cel' })).toHaveCount(0)
+  })
+
+  test('kamień milowy 50%: średni wybuch, ukończenie 100%: konfetti', async ({ page }) => {
+    const creds = createTestCredentials('anim-milestone')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Fundusz awaryjny',
+      category: 'Finanse',
+      type: 'Cel kwotowy',
+      targetValue: '1000',
+      visibility: 'Prywatny',
+    })
+
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    await progressCard.getByRole('button', { name: '+500 zł' }).click()
+
+    const milestoneDialog = page.getByRole('dialog', { name: '50% celu osiągnięte' })
+    await expect(milestoneDialog).toBeVisible()
+    await expect(celebrationCanvas(page)).toHaveCount(1)
+
+    await milestoneDialog.getByRole('button', { name: 'Zamknij', exact: true }).click()
+    await expect(milestoneDialog).toHaveCount(0)
+    await expect(celebrationCanvas(page)).toHaveCount(0)
+
+    await progressCard.getByRole('button', { name: '+500 zł' }).click()
+
+    const completedDialog = page.getByRole('dialog', { name: 'Cel osiągnięty' })
+    await expect(completedDialog).toBeVisible()
+    await expect(celebrationCanvas(page)).toHaveCount(1)
+    await expect(celebrationCanvas(page)).toHaveCount(0)
+  })
+
+  test('nowy toast zastępuje stary bez dublowania', async ({ page }) => {
+    const creds = createTestCredentials('anim-toast')
+    await registerViaUi(page, creds)
+
+    await createGoalViaUi(page, {
+      title: 'Treningi w tygodniu',
+      category: 'Sport',
+      type: 'Licznik tygodniowy',
+      targetValue: '3',
+      visibility: 'Prywatny',
+    })
+
+    const progressCard = page.getByLabel('Aktualizacja postępu')
+    await progressCard.getByRole('button', { name: '+1' }).click()
+    await expect(progressCard).toContainText('1/3')
+    await expect(page.getByRole('status')).toHaveCount(1)
+
+    await progressCard.getByRole('button', { name: '+1' }).click()
+    expect(await page.getByRole('status').count()).toBeLessThanOrEqual(1)
+    await expect(page.getByRole('status')).toHaveCount(1)
+    await expect(page.getByRole('status')).toContainText('2/3')
   })
 })

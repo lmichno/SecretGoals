@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Loader2, Plus, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { ApiError } from '../../api/client'
 import type { Goal } from '../../api/goals'
 import { AMOUNT_MAX, NOTE_MAX_LENGTH, type AddProgressInput } from '../../api/progress'
 import type { SubmitProgressOptions, SubmitProgressResult } from '../../hooks/useGoalProgress'
+import { enter, exit, isDesktopModalViewport } from '../../lib/motion'
 import { formatPln } from '../../utils/progressFormat'
 import { Button, IconButton, Overline, TextArea, TextField } from '../ui'
 
 interface CustomAmountModalProps {
+  isOpen: boolean
   goal: Goal
   initialNote: string
   initialShareNote: boolean
@@ -21,6 +24,7 @@ interface CustomAmountModalProps {
 }
 
 export function CustomAmountModal({
+  isOpen,
   goal,
   initialNote,
   initialShareNote,
@@ -29,19 +33,28 @@ export function CustomAmountModal({
   onSubmit,
   onSuccess,
 }: CustomAmountModalProps) {
-  const [amount, setAmount] = useState('')
-  const [note, setNote] = useState(initialNote)
-  const [shareNote, setShareNote] = useState(initialShareNote)
-  const [amountError, setAmountError] = useState<string | undefined>(undefined)
-  const [noteError, setNoteError] = useState<string | undefined>(undefined)
-
   const previousActiveElement = useRef<HTMLElement | null>(null)
-  const formRef = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
+    if (!isOpen) return
+
     previousActiveElement.current = document.activeElement as HTMLElement | null
     const originalOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+
+    return () => {
+      document.body.style.overflow = originalOverflow
+      if (
+        previousActiveElement.current &&
+        typeof previousActiveElement.current.focus === 'function'
+      ) {
+        previousActiveElement.current.focus()
+      }
+    }
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -54,22 +67,56 @@ export function CustomAmountModal({
     }
 
     window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isOpen, onClose, submitting])
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <CustomAmountDialog
+          key="custom-amount-dialog"
+          goal={goal}
+          initialNote={initialNote}
+          initialShareNote={initialShareNote}
+          submitting={submitting}
+          onClose={onClose}
+          onSubmit={onSubmit}
+          onSuccess={onSuccess}
+        />
+      )}
+    </AnimatePresence>
+  )
+}
+
+function CustomAmountDialog({
+  goal,
+  initialNote,
+  initialShareNote,
+  submitting,
+  onClose,
+  onSubmit,
+  onSuccess,
+}: Omit<CustomAmountModalProps, 'isOpen'>) {
+  const [amount, setAmount] = useState('')
+  const [note, setNote] = useState(initialNote)
+  const [shareNote, setShareNote] = useState(initialShareNote)
+  const [amountError, setAmountError] = useState<string | undefined>(undefined)
+  const [noteError, setNoteError] = useState<string | undefined>(undefined)
+  const [isDesktop] = useState(isDesktopModalViewport)
+
+  const formRef = useRef<HTMLFormElement>(null)
+
+  useEffect(() => {
     const focusTimer = window.setTimeout(() => {
       formRef.current?.querySelector<HTMLInputElement>('#sg-custom-amount')?.focus()
     }, 0)
 
     return () => {
       window.clearTimeout(focusTimer)
-      document.body.style.overflow = originalOverflow
-      window.removeEventListener('keydown', handleKeyDown)
-      if (
-        previousActiveElement.current &&
-        typeof previousActiveElement.current.focus === 'function'
-      ) {
-        previousActiveElement.current.focus()
-      }
     }
-  }, [onClose, submitting])
+  }, [])
 
   const target = goal.targetValue ?? 0
   const total = goal.stats.total ?? 0
@@ -128,13 +175,29 @@ export function CustomAmountModal({
   }
 
   return (
-    <dialog
+    <motion.dialog
       open
       aria-modal="true"
       aria-labelledby="custom-amount-title"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: enter('base') }}
+      exit={{ opacity: 0, transition: exit('base') }}
       className="fixed inset-0 z-50 m-0 flex h-dvh max-h-none w-full max-w-full items-end justify-center overflow-hidden border-none bg-overlay p-0 text-text sm:items-center sm:p-4"
     >
-      <div className="flex max-h-full w-full min-w-0 max-w-full flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-t-sheet border-t border-border bg-surface p-5 pb-7 sm:max-h-[90vh] sm:max-w-lg sm:rounded-sheet sm:border sm:p-7">
+      <motion.div
+        initial={isDesktop ? { opacity: 0, scale: 0.96 } : { y: '100%' }}
+        animate={
+          isDesktop
+            ? { opacity: 1, scale: 1, transition: enter('slow') }
+            : { y: 0, transition: enter('slow') }
+        }
+        exit={
+          isDesktop
+            ? { opacity: 0, scale: 0.96, transition: exit('base') }
+            : { y: '100%', transition: exit('base') }
+        }
+        className="flex max-h-full w-full min-w-0 max-w-full flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-t-sheet border-t border-border bg-surface p-5 pb-7 sm:max-h-[90vh] sm:max-w-lg sm:rounded-sheet sm:border sm:p-7"
+      >
         <div className="flex min-w-0 shrink-0 items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <Overline accent className="truncate">
@@ -240,7 +303,7 @@ export function CustomAmountModal({
             </Button>
           </div>
         </form>
-      </div>
-    </dialog>
+      </motion.div>
+    </motion.dialog>
   )
 }
