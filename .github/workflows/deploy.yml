@@ -3,25 +3,20 @@ name: Deploy
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      sha:
-        description: 'Pełny 40-znakowy SHA commita zbudowanego na main (małe litery)'
-        required: true
-        type: string
+    tags: ['v*']
 
 permissions:
   contents: read
   packages: write
 
 concurrency:
-  group: deploy-${{ github.event_name == 'workflow_dispatch' && 'prod' || 'main' }}
+  group: deploy-${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || 'main' }}
   cancel-in-progress: false
 
 jobs:
   build-and-push:
     name: Build i push obrazów do GHCR
-    if: github.event_name == 'push'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -59,7 +54,7 @@ jobs:
 
   deploy-main:
     name: Deploy na main
-    if: github.event_name == 'push'
+    if: github.ref == 'refs/heads/main'
     needs: build-and-push
     runs-on: ubuntu-latest
     environment: main
@@ -85,9 +80,9 @@ jobs:
 
   deploy-prod:
     name: Deploy na prod
-    if: github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    environment: prod
+    environment: production
 
     steps:
       - name: Deploy
@@ -96,14 +91,10 @@ jobs:
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          IMAGE_TAG: ${{ inputs.sha }}
+          IMAGE_TAG: ${{ github.sha }}
           TARGET: prod
         run: |
           set -euo pipefail
-          if [[ ! "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "Błąd: input sha musi być pełnym 40-znakowym SHA małymi literami." >&2
-            exit 1
-          fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
