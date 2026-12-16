@@ -59,6 +59,9 @@ export async function addProgress(
   now: Date = new Date()
 ): Promise<{ entry: ProgressEntryDto; goal: GoalDto; events: ProgressEvent[] }> {
   const result = await prisma.$transaction(async (tx) => {
+    // Blokada wiersza celu serializuje równoczesne zapisy tego samego celu w PostgreSQL
+    // (np. podwójne kliknięcie „Zaliczone na dziś” lub równoległe progi/ukończenie).
+    await tx.$queryRaw`SELECT "id" FROM "Goal" WHERE "id" = ${goalId} AND "userId" = ${userId} FOR UPDATE`
     const goal = await tx.goal.findFirst({ where: { id: goalId, userId }, select: goalSelect })
     if (!goal) throw new HttpError(404, 'Nie znaleziono celu')
     if (goal.status !== 'active') throw new HttpError(409, 'Ten cel jest już zakończony')
@@ -182,6 +185,7 @@ export async function deleteProgress(
   now: Date = new Date()
 ): Promise<{ goal: GoalDto }> {
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Goal" WHERE "id" = ${goalId} AND "userId" = ${userId} FOR UPDATE`
     const goal = await tx.goal.findFirst({
       where: { id: goalId, userId },
       select: { ...goalSelect, completedReason: true },

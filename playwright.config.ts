@@ -3,6 +3,10 @@ import { defineConfig } from '@playwright/test'
 const API_PORT = 5055
 const CLIENT_PORT = 5175
 const BASE_URL = `http://127.0.0.1:${CLIENT_PORT}`
+const E2E_DATABASE_URL =
+  process.env.E2E_DATABASE_URL ??
+  (process.env.CI ? process.env.DATABASE_URL : undefined) ??
+  'postgresql://secretgoals:secretgoals@localhost:5432/secretgoals_e2e'
 
 export default defineConfig({
   testDir: './e2e/tests',
@@ -53,7 +57,7 @@ export default defineConfig({
       timeout: 60_000,
       env: {
         PORT: String(API_PORT),
-        DATABASE_URL: 'file:./prisma/e2e.db',
+        DATABASE_URL: E2E_DATABASE_URL,
         JWT_SECRET: 'e2e-test-secret-do-not-use-in-prod',
         NODE_ENV: 'test',
       },

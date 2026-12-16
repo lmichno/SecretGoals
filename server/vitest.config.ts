@@ -1,12 +1,17 @@
 import { defineConfig } from 'vitest/config'
 
 // Testy jednostkowe (test/unit) i komponentowe API (test/*.test.ts), plan w docs/testy/PLAN_TESTOW.md.
-// Osobna baza test.db, żeby nie ruszać dev.db.
+// Osobna baza secretgoals_test w PostgreSQL, żeby nie ruszać lokalnej bazy deweloperskiej.
 // Zmienne ustawiamy tutaj, bo dotenv nie nadpisuje już ustawionych, a .env.* jest w .gitignore.
+const testDatabaseUrl =
+  process.env.TEST_DATABASE_URL ??
+  (process.env.CI ? process.env.DATABASE_URL : undefined) ??
+  'postgresql://secretgoals:secretgoals@localhost:5432/secretgoals_test'
+
 export default defineConfig({
   test: {
     env: {
-      DATABASE_URL: 'file:./prisma/test.db',
+      DATABASE_URL: testDatabaseUrl,
       JWT_SECRET: 'sekret-tylko-do-testow',
       NODE_ENV: 'test',
     },

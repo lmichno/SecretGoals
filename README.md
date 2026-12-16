@@ -7,7 +7,7 @@ Anonimowa platforma webowa łącząca mechanizmy śledzenia celów i nawyków ze
 - **Język:** TypeScript (tryb `strict`) w kliencie i serwerze
 - **Frontend (`/client`):** React 19, Vite, Tailwind CSS v4, Lucide Icons
 - **Backend (`/server`):** Node.js, Express.js, `tsx` (tryb deweloperski)
-- **Baza danych:** SQLite + Prisma ORM
+- **Baza danych:** PostgreSQL 17 + Prisma ORM
 - **Zarządzanie procesami:** Concurrently (uruchamianie jednym poleceniem)
 - **Jakość kodu:** Oxlint (linter), Prettier (formatter), Husky + lint-staged (hook przed commitem)
 
@@ -67,8 +67,19 @@ npm install --prefix client
 
 ### 2. Konfiguracja i baza danych
 
-Skopiuj `server/.env.example` do `server/.env` i ustaw własny `JWT_SECRET` (bez niego serwer się nie uruchomi). `DATABASE_URL` ma być `"file:./prisma/dev.db"` (od Prisma 7 ścieżka jest liczona od folderu `server/`).
-Potem utwórz lokalną bazę z migracji i załaduj dane testowe:
+Uruchom lokalnie PostgreSQL 17 (np. przez Docker):
+
+```bash
+docker run -d --name secretgoals-pg \
+  -e POSTGRES_USER=secretgoals \
+  -e POSTGRES_PASSWORD=secretgoals \
+  -e POSTGRES_DB=secretgoals \
+  -p 5432:5432 \
+  postgres:17-alpine
+```
+
+Skopiuj `server/.env.example` do `server/.env` i ustaw własny `JWT_SECRET` (bez niego serwer się nie uruchomi). Domyślny `DATABASE_URL` to `postgresql://secretgoals:secretgoals@localhost:5432/secretgoals`.
+Potem utwórz schemat bazy z migracji i załaduj dane testowe:
 
 ```bash
 npm run prisma:migrate
@@ -105,9 +116,9 @@ Polecenie to równolegle uruchamia:
 | `npm run format`         | Formatuje cały projekt Prettierem                                                                  |
 | `npm run format:check`   | Sprawdza formatowanie bez zmieniania plików                                                        |
 | `npm run typecheck`      | Sprawdza typy TypeScript w serwerze i kliencie                                                     |
-| `npm test`               | Uruchamia testy API serwera (Vitest + Supertest, osobna baza `test.db`, ADR-018)                   |
+| `npm test`               | Uruchamia testy API serwera (Vitest + Supertest, osobna baza `secretgoals_test`, ADR-018)          |
 | `npm run check`          | Lint + formatowanie + typy (np. przed oddaniem zadania)                                            |
-| `npm run prisma:studio`  | Otwiera graficzny interfejs Prisma Studio dla bazy SQLite                                          |
+| `npm run prisma:studio`  | Otwiera graficzny interfejs Prisma Studio dla bazy PostgreSQL                                      |
 | `npm run prisma:migrate` | Tworzy/aktualizuje bazę z migracji; po zmianie schematu: `npm run prisma:migrate -- --name <opis>` |
 | `npm run prisma:seed`    | Ładuje dane testowe (`server/prisma/seed.ts`)                                                      |
 | `npm run prisma:push`    | Tylko do jednorazowych eksperymentów (bez historii zmian)                                          |

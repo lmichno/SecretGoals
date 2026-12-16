@@ -120,6 +120,8 @@ export function createGoalPost(tx: Prisma.TransactionClient, userId: string, goa
  */
 export async function createGoal(userId: string, input: CreateGoalInput): Promise<GoalDto> {
   const created = await prisma.$transaction(async (tx) => {
+    // Blokada wiersza użytkownika pilnuje limitu aktywnych celów przy równoczesnych żądaniach w PostgreSQL.
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`
     const activeGoals = await tx.goal.count({ where: { userId, status: 'active' } })
     if (activeGoals >= MAX_ACTIVE_GOALS) {
       throw new HttpError(

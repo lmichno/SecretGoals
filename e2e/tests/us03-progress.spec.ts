@@ -114,8 +114,8 @@ test.describe('US03 – Aktualizowanie postępów, historia, kamienie milowe i t
       visibility: 'Prywatny',
     })
 
-    // Cofamy datę utworzenia celu o 1 dzień w bazie testowej e2e.db, aby pojawił się backfill za wczoraj
-    setGoalCreatedAtInDb(creds.email, 'Czytanie przed snem', yesterday)
+    // Cofamy datę utworzenia celu o 1 dzień w bazie testowej E2E, aby pojawił się backfill za wczoraj
+    await setGoalCreatedAtInDb(creds.email, 'Czytanie przed snem', yesterday)
     await page.reload()
 
     const progressCard = page.getByLabel('Aktualizacja postępu')
@@ -148,7 +148,7 @@ test.describe('US03 – Aktualizowanie postępów, historia, kamienie milowe i t
     })
 
     // Ustawiamy termin na wczoraj, aby wywołać DeadlineBanner
-    setGoalTargetDateInDb(creds.email, 'Kurs TypeScript', yesterday)
+    await setGoalTargetDateInDb(creds.email, 'Kurs TypeScript', yesterday)
     await page.reload()
 
     const deadlineBanner = page.getByLabel('Decyzja po terminie celu')
@@ -162,7 +162,7 @@ test.describe('US03 – Aktualizowanie postępów, historia, kamienie milowe i t
     await expect(deadlineBanner).toBeHidden()
 
     // Ścieżka 2: ponowne minięcie terminu → ręczne zakończenie celu
-    setGoalTargetDateInDb(creds.email, 'Kurs TypeScript', yesterday)
+    await setGoalTargetDateInDb(creds.email, 'Kurs TypeScript', yesterday)
     await page.reload()
 
     await expect(deadlineBanner).toBeVisible()

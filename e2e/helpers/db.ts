@@ -2,20 +2,27 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
 const REPO_ROOT = resolve(__dirname, '../..')
-const E2E_DB_PATH = resolve(REPO_ROOT, 'server/prisma/e2e.db')
+const E2E_DATABASE_URL =
+  process.env.E2E_DATABASE_URL ??
+  (process.env.CI ? process.env.DATABASE_URL : undefined) ??
+  'postgresql://secretgoals:secretgoals@localhost:5432/secretgoals_e2e'
 const serverRequire = createRequire(resolve(REPO_ROOT, 'server/package.json'))
 
-interface SqliteStatement {
-  run: (...params: unknown[]) => { changes: number }
+interface PgQueryResult {
+  rowCount: number | null
 }
 
-interface SqliteDatabase {
-  prepare: (sql: string) => SqliteStatement
-  close: () => void
+interface PgClient {
+  connect: () => Promise<void>
+  query: (sql: string, params?: unknown[]) => Promise<PgQueryResult>
+  end: () => Promise<void>
 }
 
-type SqliteConstructor = new (path: string) => SqliteDatabase
-const BetterSqlite3 = serverRequire('better-sqlite3') as SqliteConstructor
+interface PgModule {
+  Client: new (config: { connectionString: string }) => PgClient
+}
+
+const { Client } = serverRequire('pg') as PgModule
 
 /** Zwraca dzisiejszą datę YYYY-MM-DD w strefie czasowej aplikacji (Europe/Warsaw). */
 export function getTodayWarsaw(): string {
@@ -44,53 +51,61 @@ export function formatTargetDatePl(day: string): string {
 }
 
 /**
- * Ustawia termin realizacji celu w bazie e2e.db (np. w przeszłości),
+ * Ustawia termin realizacji celu w bazie E2E (np. w przeszłości),
  * aby przetestować baner decyzji po terminie (DeadlineBanner).
  */
-export function setGoalTargetDateInDb(email: string, goalTitle: string, day: string): void {
-  const db = new BetterSqlite3(E2E_DB_PATH)
+export async function setGoalTargetDateInDb(
+  email: string,
+  goalTitle: string,
+  day: string
+): Promise<void> {
+  const client = new Client({ connectionString: E2E_DATABASE_URL })
+  await client.connect()
   try {
-    const result = db
-      .prepare(
-        `UPDATE Goal
-         SET targetDate = ?
-         WHERE title = ?
-           AND userId = (SELECT id FROM User WHERE email = ?)`
-      )
-      .run(`${day}T00:00:00.000Z`, goalTitle, email.toLowerCase())
+    const result = await client.query(
+      `UPDATE "Goal"
+       SET "targetDate" = $1
+       WHERE "title" = $2
+         AND "userId" = (SELECT "id" FROM "User" WHERE "email" = $3)`,
+      [`${day}T00:00:00.000Z`, goalTitle, email.toLowerCase()]
+    )
 
-    if (result.changes !== 1) {
+    if (result.rowCount !== 1) {
       throw new Error(
-        `Nie zaktualizowano terminu celu "${goalTitle}" dla ${email} (zmieniono: ${result.changes}).`
+        `Nie zaktualizowano terminu celu "${goalTitle}" dla ${email} (zmieniono: ${result.rowCount ?? 0}).`
       )
     }
   } finally {
-    db.close()
+    await client.end()
   }
 }
 
 /**
- * Cofnięcie daty utworzenia celu w bazie e2e.db, aby przetestować uzupełnianie
+ * Cofnięcie daty utworzenia celu w bazie E2E, aby przetestować uzupełnianie
  * zapomnianych dni (backfill do 2 dni wstecz w US03).
  */
-export function setGoalCreatedAtInDb(email: string, goalTitle: string, day: string): void {
-  const db = new BetterSqlite3(E2E_DB_PATH)
+export async function setGoalCreatedAtInDb(
+  email: string,
+  goalTitle: string,
+  day: string
+): Promise<void> {
+  const client = new Client({ connectionString: E2E_DATABASE_URL })
+  await client.connect()
   try {
-    const result = db
-      .prepare(
-        `UPDATE Goal
-         SET createdAt = ?
-         WHERE title = ?
-           AND userId = (SELECT id FROM User WHERE email = ?)`
-      )
-      .run(`${day}T12:00:00.000Z`, goalTitle, email.toLowerCase())
+    const result = await client.query(
+      `UPDATE "Goal"
+       SET "createdAt" = $1
+       WHERE "title" = $2
+         AND "userId" = (SELECT "id" FROM "User" WHERE "email" = $3)`,
+      [`${day}T12:00:00.000Z`, goalTitle, email.toLowerCase()]
+    )
 
-    if (result.changes !== 1) {
+    if (result.rowCount !== 1) {
       throw new Error(
-        `Nie zaktualizowano createdAt celu "${goalTitle}" dla ${email} (zmieniono: ${result.changes}).`
+        `Nie zaktualizowano createdAt celu "${goalTitle}" dla ${email} (zmieniono: ${result.rowCount ?? 0}).`
       )
     }
   } finally {
-    db.close()
+    await client.end()
   }
 }
