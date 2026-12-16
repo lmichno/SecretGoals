@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { logger } from '../logger.js'
 import prisma from '../prisma.js'
 
 export async function getHealth(_req: Request, res: Response) {
@@ -11,7 +12,7 @@ export async function getHealth(_req: Request, res: Response) {
     })
   } catch (error) {
     // Szczegóły tylko w logach serwera (ADR-006)
-    console.error('Błąd połączenia z bazą:', error)
+    logger.error({ err: error }, 'Błąd połączenia z bazą')
     res.status(500).json({ status: 'error', error: 'Błąd połączenia z bazą danych' })
   }
 }
