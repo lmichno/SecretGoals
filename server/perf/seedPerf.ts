@@ -1,21 +1,23 @@
 /**
- * Generator danych obciążeniowych do osobnej bazy server/prisma/perf.db.
- * Tworzy czystą bazę z migracji (nie rusza dev.db ani test.db), generuje 293 konta,
+ * Generator danych obciążeniowych do osobnej bazy PostgreSQL (domyślnie secretgoals_perf).
+ * Tworzy/czyści bazę z migracji (nie rusza bazy dev ani test), generuje 293 konta,
  * 910 celów, ok. 24 tys. wpisów postępu oraz konta o rozmiarze historii S / M / L.
  * Zapisuje metadane potrzebne scenariuszom k6 w server/perf/.perf-manifest.json.
  */
 import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { rmSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { hash } from 'bcryptjs'
+import { Client } from 'pg'
 import { addDays, dayToDate, todayInAppZone } from '../src/domain/days.js'
 import { PrismaClient } from '../src/generated/prisma/client.js'
 
 const SERVER_DIR = fileURLToPath(new URL('..', import.meta.url))
-const PERF_DB_PATH = fileURLToPath(new URL('../prisma/perf.db', import.meta.url))
-const PERF_DB_URL = 'file:./prisma/perf.db'
+const PERF_DB_URL =
+  process.env.PERF_DATABASE_URL ??
+  'postgresql://secretgoals:secretgoals@localhost:5432/secretgoals_perf'
 const MANIFEST_PATH = fileURLToPath(new URL('./.perf-manifest.json', import.meta.url))
 
 const PERF_PASSWORD = 'PerfPassword123!'
@@ -52,15 +54,45 @@ export interface PerfManifest {
   }
 }
 
-function resetPerfDatabase() {
-  for (const suffix of ['', '-journal', '-wal', '-shm']) {
-    rmSync(`${PERF_DB_PATH}${suffix}`, { force: true })
+async function ensurePerfDatabaseExists() {
+  const parsed = new URL(PERF_DB_URL)
+  const dbName = parsed.pathname.replace(/^\//, '')
+  if (!dbName || !/^[a-zA-Z0-9_]+$/.test(dbName)) {
+    throw new Error(`Nieprawidłowa nazwa bazy danych w PERF_DATABASE_URL: "${dbName}"`)
   }
+
+  const adminUrl = new URL(PERF_DB_URL)
+  adminUrl.pathname = '/postgres'
+
+  const client = new Client({ connectionString: adminUrl.toString() })
+  await client.connect()
+  try {
+    const existing = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName])
+    if (existing.rowCount === 0) {
+      await client.query(`CREATE DATABASE "${dbName}"`)
+    }
+  } catch (err: unknown) {
+    const code = (err as { code?: string }).code
+    if (code !== '42P04' && code !== '23505') throw err
+  } finally {
+    await client.end()
+  }
+}
+
+async function resetPerfDatabase() {
+  await ensurePerfDatabaseExists()
   execSync('npx prisma migrate deploy', {
     cwd: SERVER_DIR,
     stdio: 'pipe',
     env: { ...process.env, DATABASE_URL: PERF_DB_URL },
   })
+  const client = new Client({ connectionString: PERF_DB_URL })
+  await client.connect()
+  try {
+    await client.query('TRUNCATE TABLE "User" CASCADE')
+  } finally {
+    await client.end()
+  }
 }
 
 async function seedVolumeAccount(
@@ -165,7 +197,7 @@ async function seedVolumeAccount(
   }
 
   await prisma.post.createMany({ data: postRows })
-  // Dzielimy większe paczki wpisów, żeby nie przekroczyć limitu parametrów SQLite
+  // Dzielimy większe paczki wpisów na porcje po 1000 wierszy
   const BATCH_SIZE = 1000
   for (let i = 0; i < entryRows.length; i += BATCH_SIZE) {
     await prisma.progressEntry.createMany({ data: entryRows.slice(i, i + BATCH_SIZE) })
@@ -185,10 +217,10 @@ async function seedVolumeAccount(
 
 async function main() {
   const startedAt = Date.now()
-  console.info('[perf:seed] Resetuję bazę server/prisma/perf.db i nakładam migracje...')
-  resetPerfDatabase()
+  console.info('[perf:seed] Resetuję bazę wydajnościową PostgreSQL i nakładam migracje...')
+  await resetPerfDatabase()
 
-  const adapter = new PrismaBetterSqlite3({ url: PERF_DB_URL })
+  const adapter = new PrismaPg({ connectionString: PERF_DB_URL })
   const prisma = new PrismaClient({ adapter })
 
   try {

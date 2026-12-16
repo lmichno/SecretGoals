@@ -19,6 +19,9 @@ const MANIFEST_PATH = join(PERF_DIR, '.perf-manifest.json')
 
 const PERF_PORT = Number(process.env.PERF_PORT) || 5050
 const BASE_URL = `http://127.0.0.1:${PERF_PORT}`
+const PERF_DB_URL =
+  process.env.PERF_DATABASE_URL ??
+  'postgresql://secretgoals:secretgoals@localhost:5432/secretgoals_perf'
 
 const ALL_SCENARIOS = [
   'health',
@@ -240,11 +243,15 @@ async function main() {
   }
 
   if (!skipSeed || !existsSync(MANIFEST_PATH)) {
-    console.info('[perf] Przygotowuję bazę wydajnościową (perf.db)...')
-    execSync('npx tsx perf/seedPerf.ts', { cwd: SERVER_DIR, stdio: 'inherit' })
+    console.info('[perf] Przygotowuję bazę wydajnościową PostgreSQL...')
+    execSync('npx tsx perf/seedPerf.ts', {
+      cwd: SERVER_DIR,
+      stdio: 'inherit',
+      env: { ...process.env, PERF_DATABASE_URL: PERF_DB_URL },
+    })
   }
 
-  console.info(`[perf] Uruchamiam serwer produkcyjny na ${BASE_URL} (baza: perf.db)...`)
+  console.info(`[perf] Uruchamiam serwer produkcyjny na ${BASE_URL} (baza wydajnościowa)...`)
   const serverProc = spawn(process.execPath, ['dist/index.js'], {
     cwd: SERVER_DIR,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -252,7 +259,7 @@ async function main() {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(PERF_PORT),
-      DATABASE_URL: 'file:./prisma/perf.db',
+      DATABASE_URL: PERF_DB_URL,
       JWT_SECRET: 'sekret-tylko-do-testow-wydajnosciowych',
     },
   })
