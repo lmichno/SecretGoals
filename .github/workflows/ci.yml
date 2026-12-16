@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-and-test:
+    name: Lint, typy, testy i E2E
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: secretgoals
+          POSTGRES_PASSWORD: secretgoals
+          POSTGRES_DB: secretgoals
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U secretgoals -d secretgoals"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://secretgoals:secretgoals@localhost:5432/secretgoals
+      TEST_DATABASE_URL: postgresql://secretgoals:secretgoals@localhost:5432/secretgoals_test
+      E2E_DATABASE_URL: postgresql://secretgoals:secretgoals@localhost:5432/secretgoals_e2e
+
+    steps:
+      - name: Pobierz repozytorium
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ustaw Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Zainstaluj zależności
+        run: |
+          npm ci
+          npm ci --prefix server
+          npm ci --prefix client
+
+      - name: Sprawdź lint, formatowanie i typy
+        run: npm run check
+
+      - name: Uruchom testy backendu z pokryciem
+        run: npm run test:coverage --prefix server
+
+      - name: Zainstaluj Chromium dla Playwrighta
+        run: npx playwright install --with-deps chromium
+
+      - name: Uruchom testy E2E Playwright
+        run: npm run test:e2e
+
+  docker-build:
+    name: Build obrazów Docker
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz repozytorium
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ustaw Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Zbuduj obraz backendu (bez pusha)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./server
+          push: false
+          cache-from: type=gha,scope=backend
+
+      - name: Zbuduj obraz frontendu (bez pusha)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./client
+          push: false
+          build-args: VITE_APP_VERSION=${{ github.sha }}
+          cache-from: type=gha,scope=frontend
