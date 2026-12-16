@@ -19,7 +19,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17.12-alpine
         env:
           POSTGRES_USER: secretgoals
           POSTGRES_PASSWORD: secretgoals
