@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import { Navigate, Route, Routes } from 'react-router'
 import { enter } from './lib/motion'
 import { Button, Card, IconTile } from './components/ui'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppLayout } from './components/layout/AppLayout'
 import { AuthProvider } from './context/AuthProvider'
 import { useAuth } from './hooks/useAuth'
@@ -72,8 +73,10 @@ function AppContent() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </ErrorBoundary>
   )
 }
