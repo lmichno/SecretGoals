@@ -82,7 +82,7 @@ test.describe('Animacje, przejścia i nagrody', () => {
       visibility: 'Prywatny',
     })
 
-    setGoalCreatedAtInDb(creds.email, 'Nauka słówek', yesterday)
+    await setGoalCreatedAtInDb(creds.email, 'Nauka słówek', yesterday)
     await page.reload()
 
     const progressCard = page.getByLabel('Aktualizacja postępu')
@@ -181,7 +181,7 @@ test.describe('Animacje, przejścia i nagrody', () => {
       visibility: 'Prywatny',
     })
 
-    setGoalCreatedAtInDb(creds.email, 'Cel pierwszy', yesterday)
+    await setGoalCreatedAtInDb(creds.email, 'Cel pierwszy', yesterday)
     await page.reload()
 
     await selectGoalInSwitcher(page, 'Cel pierwszy')

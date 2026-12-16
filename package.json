@@ -41,7 +41,7 @@
     "vite",
     "express",
     "prisma",
-    "sqlite",
+    "postgresql",
     "tailwind"
   ],
   "bugs": {

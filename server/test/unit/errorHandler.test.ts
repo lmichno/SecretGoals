@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { logger } from '../../src/logger.js'
 import { errorHandler, notFoundHandler } from '../../src/middleware/errorHandler.js'
 import { HttpError } from '../../src/utils/httpError.js'
 
@@ -47,8 +48,8 @@ describe('errorHandler (ADR-006)', () => {
   })
 
   it('nieznany błąd daje 500 bez szczegółów, szczegóły tylko w logu', () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const error = new Error('SQLITE_BUSY: database is locked')
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    const error = new Error('connection terminated unexpectedly')
 
     const { res } = handle(error)
 
@@ -56,7 +57,7 @@ describe('errorHandler (ADR-006)', () => {
     expect(res.json).toHaveBeenCalledWith({
       error: 'Wystąpił błąd serwera. Spróbuj ponownie później.',
     })
-    expect(log).toHaveBeenCalledWith('Nieobsłużony błąd:', error)
+    expect(log).toHaveBeenCalledWith({ err: error }, 'Nieobsłużony błąd')
   })
 
   it('gdy nagłówki już wysłano, oddaje błąd dalej do Expressa', () => {

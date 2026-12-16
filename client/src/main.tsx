@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import './index.css'
 import App from './App'
+import { initFaro } from './faro'
 import { initReducedMotion } from './lib/motion'
 
+initFaro()
 initReducedMotion()
 
 const rootElement = document.getElementById('root')
