@@ -18,6 +18,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NODE_OPTIONS=--max-old-space-size=384
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
 COPY --chown=node:node package.json package-lock.json ./
 COPY --chown=node:node prisma ./prisma
@@ -31,4 +32,4 @@ USER node
 
 EXPOSE 5000
 
-CMD ["npm", "run", "start:prod"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node dist/index.js"]
