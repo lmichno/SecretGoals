@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express'
+import { logger } from '../logger.js'
 import { HttpError } from '../utils/httpError.js'
 
 /** Nieznana ścieżka pod /api */
@@ -29,6 +30,6 @@ export function errorHandler(err: unknown, _req: Request, res: Response, next: N
     return
   }
 
-  console.error('Nieobsłużony błąd:', err)
+  logger.error({ err }, 'Nieobsłużony błąd')
   res.status(500).json({ error: 'Wystąpił błąd serwera. Spróbuj ponownie później.' })
 }
