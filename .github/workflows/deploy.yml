@@ -85,6 +85,20 @@ jobs:
     environment: production
 
     steps:
+      # Prod only promotes images built from main (tag = commit SHA). A tag on any
+      # other commit (e.g. a merge into a release branch) has no images to pull.
+      - name: Pobierz repozytorium
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Sprawdź, czy tag jest na main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} wskazuje ${GITHUB_SHA}, którego nie ma na main. Taguj commity z main (README, sekcja Wdrożenia)."
+            exit 1
+          fi
+
       - name: Deploy
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
