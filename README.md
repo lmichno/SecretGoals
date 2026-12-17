@@ -168,6 +168,19 @@ Przed każdym commitem Husky uruchamia `lint-staged`, który na zmienionych plik
 - Komunikaty commitów w trybie rozkazującym, krótko i konkretnie (np. „Dodaj endpoint listy celów”).
 - Pliki `.env` i bazy `*.db` nie trafiają do repozytorium (`.gitignore`), wzór konfiguracji jest w `server/.env.example`.
 
+### Wdrożenia
+
+- Merge do `main` buduje obrazy w GHCR (tag = SHA commita) i wdraża je na `main.io.pamelo.pl` (środowisko testowe, za basic auth).
+- Produkcja (`io.pamelo.pl`): tag `vX.Y.Z` na commicie z `main`, który już przeszedł deploy na main. Prod nie buduje obrazów, tylko wdraża te z main, więc trafia na niego dokładnie to, co było testowane.
+
+  ```bash
+  git switch main && git pull
+  git tag v1.2.0 && git push origin v1.2.0
+  ```
+
+- Nie ma brancha `production`. Tag na commicie spoza `main` (np. merge commit) nie ma obrazów i job `Deploy na prod` go odrzuci.
+- Tagów `v*` nie da się przesunąć ani usunąć (ruleset `release-tag`). Pomyłka = nowa wersja.
+
 ## API logowania
 
 Uwierzytelnianie opisuje ADR-008: token JWT w ciasteczku `httpOnly` (`sg_token`), więc klient nie przechowuje tokenu sam, wystarczy wysyłać żądania na `/api` (proxy Vite).
