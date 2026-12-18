@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { getPost } from '../controllers/feedController.js'
+import { addSupport, getPost, removeSupport } from '../controllers/feedController.js'
 import { updatePost } from '../controllers/postsController.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
@@ -11,5 +11,7 @@ router.use(requireAuth)
 
 router.get('/:id', asyncHandler(getPost))
 router.patch('/:id', asyncHandler(updatePost))
+router.post('/:id/support', asyncHandler(addSupport))
+router.delete('/:id/support', asyncHandler(removeSupport))
 
 export default router
