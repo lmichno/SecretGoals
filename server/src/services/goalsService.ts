@@ -9,6 +9,7 @@ import {
 import { computeGoalStats, type GoalStats } from '../domain/goalStats.js'
 import type { EntryKind } from '../domain/progressRules.js'
 import prisma from '../prisma.js'
+import { withDbRetry } from '../utils/dbRetry.js'
 import type { UpdateGoalInput } from '../utils/goalValidation.js'
 import { HttpError } from '../utils/httpError.js'
 
@@ -119,26 +120,30 @@ export function createGoalPost(tx: Prisma.TransactionClient, userId: string, goa
  * nigdy nie został bez wpisu w feedzie. Rzuca 409 po przekroczeniu limitu aktywnych celów.
  */
 export async function createGoal(userId: string, input: CreateGoalInput): Promise<GoalDto> {
-  const created = await prisma.$transaction(async (tx) => {
-    // Blokada wiersza użytkownika pilnuje limitu aktywnych celów przy równoczesnych żądaniach w PostgreSQL.
-    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`
-    const activeGoals = await tx.goal.count({ where: { userId, status: 'active' } })
-    if (activeGoals >= MAX_ACTIVE_GOALS) {
-      throw new HttpError(
-        409,
-        `Możesz mieć najwyżej ${MAX_ACTIVE_GOALS} aktywnych celów. Zakończ albo zarchiwizuj któryś, żeby dodać nowy.`
-      )
-    }
+  const created = await withDbRetry(
+    () =>
+      prisma.$transaction(async (tx) => {
+        // Blokada wiersza użytkownika pilnuje limitu aktywnych celów przy równoczesnych żądaniach w PostgreSQL.
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`
+        const activeGoals = await tx.goal.count({ where: { userId, status: 'active' } })
+        if (activeGoals >= MAX_ACTIVE_GOALS) {
+          throw new HttpError(
+            409,
+            `Możesz mieć najwyżej ${MAX_ACTIVE_GOALS} aktywnych celów. Zakończ albo zarchiwizuj któryś, żeby dodać nowy.`
+          )
+        }
 
-    const goal = await tx.goal.create({
-      data: { userId, status: 'active', ...input },
-      select: goalSelect,
-    })
+        const goal = await tx.goal.create({
+          data: { userId, status: 'active', ...input },
+          select: goalSelect,
+        })
 
-    if (goal.isPublic) await createGoalPost(tx, userId, goal.id)
+        if (goal.isPublic) await createGoalPost(tx, userId, goal.id)
 
-    return goal
-  })
+        return goal
+      }),
+    { operation: 'createGoal' }
+  )
   const [withStats] = await attachStats([created])
   return withStats as GoalDto
 }
