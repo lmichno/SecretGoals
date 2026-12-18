@@ -318,9 +318,11 @@ rozpoznawalny dla innych, ale musi móc zalogować się na swoje konto z dowolne
     wyłącznie do logowania,
   - **publiczną:** losowo generowany **alias** (np. `CichyLis42`) widoczny przy celach, postach i
     komentarzach.
-- Alias generuje serwer przy rejestracji (przymiotnik + rzeczownik + liczba) i sprawdza jego
-  unikalność. Użytkownik może wylosować nowy alias w profilu, ale nie wpisuje własnego, co
-  zmniejsza ryzyko, że poda prawdziwe imię.
+- Alias generuje serwer (przymiotnik + rzeczownik + liczba) i sprawdza jego unikalność.
+  Formularz rejestracji pobiera wolny alias z `GET /api/auth/alias`, a „Losuj” prosi o kolejny;
+  wybrany alias idzie w `POST /api/auth/register`. Serwer przyjmuje tylko alias w formacie z
+  generatora (słowa z naszych list), a zajęty odrzuca kodem 409. Użytkownik może wylosować nowy
+  alias w profilu, ale nie wpisuje własnego, co zmniejsza ryzyko, że poda prawdziwe imię.
 - **Żaden endpoint poza `GET /api/auth/me` (dane zalogowanego o sobie) nie zwraca e-maila.**
   Serwisy zwracające dane innych użytkowników wybierają pola jawnie (`select: { id, alias }`),
   zamiast zwracać cały obiekt `User`.
