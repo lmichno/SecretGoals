@@ -18,10 +18,12 @@ Testujemy to, co jest już zaimplementowane:
 - **US03** aktualizowanie postępów: zapis, uzupełnianie dni, cofanie, historia, statystyki celu,
   kamienie milowe, decyzja po terminie (`/api/goals/:id/progress`, `PATCH /api/goals/:id`,
   `PATCH /api/posts/:id`, reguły w ADR-019),
+- **US04** Społeczność: feed z filtrami, „Wspieram”, komentarze (`/api/feed`,
+  `/api/posts/:id`, `/api/posts/:id/support`, `/api/posts/:id/comments`, ADR-023),
 - wspólne elementy backendu: walidacja, format błędów `{ error, fields? }` (ADR-006),
   `GET /api/health`.
 
-Poza zakresem tej wersji: US04–US05 (jeszcze ich nie ma), testy jednostkowe komponentów React,
+Poza zakresem tej wersji: US05 (jeszcze jej nie ma), testy jednostkowe komponentów React,
 bezpieczeństwo poza tym, co wynika z kryteriów US01 (np. pentesty), dostępność (WCAG).
 
 ## 2. Poziomy testów w skrócie

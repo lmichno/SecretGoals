@@ -18,7 +18,7 @@ async function main() {
     },
   })
 
-  await prisma.user.upsert({
+  const team = await prisma.user.upsert({
     where: { alias: 'ZespolSecretGoals' },
     update: {},
     create: { alias: 'ZespolSecretGoals', role: 'team' },
@@ -40,6 +40,7 @@ async function main() {
   }
 
   await seedProgressGoals(demo.id)
+  await seedCommunity(demo.id, team.id)
 
   console.info(`Seed gotowy. Konto demo: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`)
 }
@@ -141,6 +142,104 @@ async function seedProgressGoals(userId: string) {
       data: days.map((d) => ({ goalId: goal.id, day: dayToDate(d), kind: 'session' })),
     })
   }
+}
+
+/**
+ * Społeczność (US04): drugie konto (bez logowania) z publicznym celem w kategorii „nalog”, żeby
+ * feed i filtr „Podobne cele” nie były puste, komentarze i wsparcie w obie strony, poradnik
+ * zespołu. Tworzone tylko raz (po aliasie drugiego konta).
+ */
+async function seedCommunity(demoId: string, teamId: string) {
+  const exists = await prisma.user.count({ where: { alias: 'WytrwalyBobr7' } })
+  if (exists > 0) return
+
+  const today = todayInAppZone()
+  const day = (n: number) => dayToDate(addDays(today, n))
+  const bobr = await prisma.user.create({ data: { alias: 'WytrwalyBobr7' } })
+
+  const goal = await prisma.goal.create({
+    data: {
+      userId: bobr.id,
+      title: 'Rzucam e-papierosa',
+      type: 'daily_streak',
+      category: 'nalog',
+      createdAt: day(-10),
+      posts: { create: { type: 'goal', authorId: bobr.id, createdAt: day(-10) } },
+    },
+  })
+  let reportId = ''
+  for (let n = -9; n <= 0; n++) {
+    const shared = n === 0
+    const entry = await prisma.progressEntry.create({
+      data: {
+        goalId: goal.id,
+        day: day(n),
+        kind: 'done',
+        note: shared ? 'Dzień 10. Rano kryzys, ale przeczekałem 10 minut i minęło.' : null,
+        isShared: shared,
+        createdAt: day(n),
+      },
+    })
+    if (n === -3) {
+      await prisma.post.create({
+        data: {
+          type: 'milestone',
+          milestone: 'streak_7',
+          authorId: bobr.id,
+          goalId: goal.id,
+          progressEntryId: entry.id,
+          createdAt: day(n),
+        },
+      })
+    }
+    if (shared) {
+      const post = await prisma.post.create({
+        data: {
+          type: 'progress',
+          authorId: bobr.id,
+          goalId: goal.id,
+          progressEntryId: entry.id,
+          content: entry.note,
+        },
+      })
+      reportId = post.id
+    }
+  }
+
+  // Meldunek drugiego konta: komentarz i wsparcie od konta demo
+  await prisma.comment.create({
+    data: {
+      postId: reportId,
+      authorId: demoId,
+      content: 'U mnie też poranki są najgorsze. Trzymam kciuki!',
+    },
+  })
+  await prisma.support.create({ data: { postId: reportId, userId: demoId } })
+
+  // Kamień milowy konta demo (seria 7 dni): komentarz i wsparcie od drugiego konta
+  const demoMilestone = await prisma.post.findFirst({
+    where: { authorId: demoId, type: 'milestone', milestone: 'streak_7' },
+  })
+  if (demoMilestone) {
+    await prisma.comment.create({
+      data: {
+        postId: demoMilestone.id,
+        authorId: bobr.id,
+        content: 'Tydzień to już dużo. Szacunek!',
+      },
+    })
+    await prisma.support.create({ data: { postId: demoMilestone.id, userId: bobr.id } })
+  }
+
+  await prisma.post.create({
+    data: {
+      type: 'guide',
+      authorId: teamId,
+      content:
+        'Głód nikotynowy mija zwykle po kilku minutach. Pomaga szklanka zimnej wody i krótki spacer.',
+      createdAt: day(-1),
+    },
+  })
 }
 
 main()
