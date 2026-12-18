@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createTestCredentials, registerViaUi } from '../helpers/auth'
+import { createTestCredentials, loginViaUi, registerViaUi } from '../helpers/auth'
 import { fillAndSubmitGoalModal, openAddGoalModal } from '../helpers/goals'
 
 test.describe('Odporność komunikacji i odzyskiwanie po błędach (ADR-024)', () => {
@@ -56,10 +56,38 @@ test.describe('Odporność komunikacji i odzyskiwanie po błędach (ADR-024)', (
     await fillAndSubmitGoalModal(page, { title: 'Testowy cel bez duplikatu' })
 
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Wystąpił błąd serwera. Spróbuj ponownie później.')).toBeVisible()
+    const alert = dialog.getByRole('alert')
+    await expect(alert).toContainText('Nie udało się zapisać celu')
+    await expect(alert).toContainText('Wpisane dane zostały w formularzu.')
+    await expect(dialog.locator('#sg-gname')).toHaveValue('Testowy cel bez duplikatu')
     await expect(dialog).not.toContainText('<html>')
     await expect(dialog).not.toContainText('502 Bad Gateway')
     expect(postAttempts).toBe(1)
+  })
+
+  test('zamienia odpowiedź HTML 502 z proxy na czytelny komunikat błędu serwera', async ({
+    page,
+  }) => {
+    await page.goto('/cele')
+    await expect(page.getByRole('button', { name: 'Zaloguj się' })).toBeVisible()
+
+    let loginAttempts = 0
+    await page.route('**/api/auth/login', async (route) => {
+      loginAttempts += 1
+      await route.fulfill({
+        status: 502,
+        contentType: 'text/html; charset=utf-8',
+        body: '<html><body><h1>502 Bad Gateway</h1><p>Caddy upstream error</p></body></html>',
+      })
+    })
+
+    await loginViaUi(page, { email: 'test@example.com', password: 'Haslo123!' })
+
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText('Wystąpił błąd serwera. Spróbuj ponownie później.')
+    await expect(alert).not.toContainText('<html>')
+    await expect(alert).not.toContainText('502 Bad Gateway')
+    expect(loginAttempts).toBe(1)
   })
 
   test('bezpiecznie obsługuje ucięty JSON bez surowego SyntaxError', async ({ page }) => {
