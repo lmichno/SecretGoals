@@ -13,6 +13,7 @@ test.describe('Pełny scenariusz biznesowy UAT (US01 → US02 → US03 → Profi
     const creds = createTestCredentials('journey')
     const futureDeadline = shiftDay(getTodayWarsaw(), 60)
     let assignedAlias = ''
+    let chosenAlias = ''
 
     await test.step('1. Wejście jako gość i rejestracja konta z podglądem aliasu (US01)', async () => {
       await page.goto('/cele')
@@ -23,10 +24,13 @@ test.describe('Pełny scenariusz biznesowy UAT (US01 → US02 → US03 → Profi
       )
       await page.getByRole('tab', { name: 'Rejestracja' }).click()
 
-      // Podgląd przykładowego aliasu i przycisk „Losuj”
-      await expect(page.getByText('CichyLis42')).toBeVisible()
+      // Alias wylosowany przez serwer i przycisk „Losuj”, który daje nowy
+      const formAlias = page.getByTestId('register-alias')
+      await expect(formAlias).toHaveText(ALIAS_PATTERN)
+      const firstAlias = (await formAlias.textContent())?.trim() ?? ''
       await page.getByRole('button', { name: 'Losuj' }).click()
-      await expect(page.getByText('DzielnyWilk18')).toBeVisible()
+      await expect(formAlias).not.toHaveText(firstAlias)
+      chosenAlias = (await formAlias.textContent())?.trim() ?? ''
 
       await page.locator('#auth-email').fill(creds.email)
       await page.locator('#auth-password').fill(creds.password)
@@ -41,7 +45,8 @@ test.describe('Pełny scenariusz biznesowy UAT (US01 → US02 → US03 → Profi
       const aliasText = await page.getByTestId('user-alias').textContent()
       assignedAlias = aliasText?.trim() ?? ''
 
-      expect(assignedAlias).toMatch(ALIAS_PATTERN)
+      // Konto dostaje dokładnie ten alias, który był widoczny w formularzu
+      expect(assignedAlias).toBe(chosenAlias)
       await expect(page.locator('body')).not.toContainText(creds.email)
 
       // Sesja w ciasteczku httpOnly utrzymuje się po przeładowaniu strony

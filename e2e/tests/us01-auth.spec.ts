@@ -109,4 +109,43 @@ test.describe('US01 – Rejestracja, logowanie, sesja i prywatność', () => {
     await expect(page.getByLabel('Tożsamość')).toContainText(alias)
     await expect(page.locator('body')).not.toContainText(creds.email)
   })
+
+  test('alias zajęty w trakcie rejestracji: komunikat pod aliasem i od razu nowy alias', async ({
+    page,
+  }) => {
+    const creds = createTestCredentials('us01-alias')
+    await page.goto('/cele')
+    await page.getByRole('tab', { name: 'Rejestracja' }).click()
+
+    const formAlias = page.getByTestId('register-alias')
+    await expect(formAlias).toHaveText(ALIAS_PATTERN)
+    const takenAlias = (await formAlias.textContent())?.trim() ?? ''
+
+    // Symulujemy wyścig: ktoś zajął alias między losowaniem a wysłaniem formularza
+    await page.route('**/api/auth/register', (route) =>
+      route.fulfill({
+        status: 409,
+        json: {
+          error: 'Ten alias jest już zajęty',
+          fields: { alias: 'Ktoś właśnie zajął ten alias. Wylosuj inny.' },
+        },
+      })
+    )
+
+    await page.locator('#auth-email').fill(creds.email)
+    await page.locator('#auth-password').fill(creds.password)
+    await page.locator('#auth-password-repeat').fill(creds.password)
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Załóż konto' }).click()
+
+    await expect(page.getByText('Ktoś właśnie zajął ten alias. Wylosuj inny.')).toBeVisible()
+    await expect(formAlias).toHaveText(ALIAS_PATTERN)
+    await expect(formAlias).not.toHaveText(takenAlias)
+
+    // Po zdjęciu blokady rejestracja przechodzi z nowym aliasem
+    const newAlias = (await formAlias.textContent())?.trim() ?? ''
+    await page.unroute('**/api/auth/register')
+    await page.getByRole('button', { name: 'Załóż konto' }).click()
+    await expect(page.getByTestId('user-alias')).toHaveText(newAlias)
+  })
 })
