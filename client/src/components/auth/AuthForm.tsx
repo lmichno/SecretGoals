@@ -1,23 +1,13 @@
-import { useState, useCallback, type FormEvent } from 'react'
+import { useState, useCallback, useEffect, useRef, type FormEvent } from 'react'
 import { Eye, EyeOff, Lock, RotateCcw } from 'lucide-react'
 import { Avatar, Button, InfoNote, SegmentedControl, TextField } from '../ui'
 import { useAuth } from '../../hooks/useAuth'
-import type { AuthUser } from '../../api/auth'
+import { apiSuggestAlias, type AuthUser } from '../../api/auth'
 import { ApiError } from '../../api/client'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PASSWORD_MIN_LENGTH = 8
 const PASSWORD_DIGIT_REGEX = /\d/
-
-const PREVIEW_ALIASES = [
-  'CichyLis42',
-  'DzielnyWilk18',
-  'SpokojnySokół73',
-  'BystryJeż55',
-  'ZwinnyBorsuk91',
-  'NocnyRyś64',
-  'OdważnyOrzeł37',
-]
 
 type AuthMode = 'login' | 'register'
 
@@ -26,6 +16,7 @@ interface FieldErrors {
   password?: string
   confirmPassword?: string
   terms?: string
+  alias?: string
 }
 
 interface AuthFormProps {
@@ -47,26 +38,74 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
   const [confirmPassword, setConfirmPassword] = useState('')
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [aliasIndex, setAliasIndex] = useState(0)
+  // Alias losuje serwer (GET /api/auth/alias); ten sam trafia potem do rejestracji.
+  // Każde „Losuj” zwiększa aliasRound, a efekt poniżej pobiera wtedy nowy alias.
+  const [alias, setAlias] = useState<string | null>(null)
+  const [aliasRound, setAliasRound] = useState(0)
+  const [aliasLoading, setAliasLoading] = useState(defaultMode === 'register')
+  const fetchedAliasRound = useRef(-1)
 
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [errors, setErrors] = useState<FieldErrors>({})
 
-  const previewAlias = PREVIEW_ALIASES[aliasIndex % PREVIEW_ALIASES.length] ?? 'CichyLis42'
+  const handleModeChange = useCallback(
+    (newMode: AuthMode) => {
+      setMode(newMode)
+      if (newMode === 'register' && alias === null) {
+        setAliasLoading(true)
+        setAliasRound((prev) => prev + 1)
+      }
+      setFormError(null)
+      setErrors({})
+      setPassword('')
+      setConfirmPassword('')
+      setAcceptTerms(false)
+    },
+    [alias]
+  )
 
-  const handleModeChange = useCallback((newMode: AuthMode) => {
-    setMode(newMode)
-    setFormError(null)
-    setErrors({})
-    setPassword('')
-    setConfirmPassword('')
-    setAcceptTerms(false)
+  const isRegister = mode === 'register'
+
+  useEffect(() => {
+    if (!isRegister || fetchedAliasRound.current === aliasRound) return
+    fetchedAliasRound.current = aliasRound
+    let cancelled = false
+    let finished = false
+
+    apiSuggestAlias()
+      .then(({ alias: suggested }) => {
+        if (!cancelled) setAlias(suggested)
+      })
+      .catch(() => {
+        // Bez podpowiedzi serwer i tak wylosuje alias przy rejestracji
+        if (!cancelled) {
+          setErrors((prev) => ({
+            ...prev,
+            alias: 'Nie udało się wylosować aliasu. Spróbuj ponownie.',
+          }))
+        }
+      })
+      .finally(() => {
+        finished = true
+        if (!cancelled) setAliasLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+      // Przerwane żądanie (np. zmiana zakładki) powtórzymy po powrocie do rejestracji
+      if (!finished) fetchedAliasRound.current = -1
+    }
+  }, [isRegister, aliasRound])
+
+  /** Prosi o nowy alias; message zostaje pod aliasem (np. informacja, że poprzedni był zajęty) */
+  const rerollAlias = useCallback((message?: string) => {
+    setAliasLoading(true)
+    setErrors((prev) => ({ ...prev, alias: message }))
+    setAliasRound((prev) => prev + 1)
   }, [])
 
-  const handleRerollAlias = useCallback(() => {
-    setAliasIndex((prev) => prev + 1)
-  }, [])
+  const handleRerollAlias = useCallback(() => rerollAlias(), [rerollAlias])
 
   const validate = (): boolean => {
     const newErrors: FieldErrors = {}
@@ -117,7 +156,7 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
         const user = await login({ email: email.trim(), password })
         onSuccess?.(user)
       } else {
-        const user = await register({ email: email.trim(), password })
+        const user = await register({ email: email.trim(), password, alias: alias ?? undefined })
         onSuccess?.(user)
       }
     } catch (err: unknown) {
@@ -127,6 +166,8 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
             ...prev,
             ...err.fields,
           }))
+          // Alias ktoś zajął w międzyczasie: od razu losujemy nowy, komunikat zostaje widoczny
+          if (err.fields.alias) rerollAlias(err.fields.alias)
         } else {
           setFormError(err.message)
         }
@@ -250,12 +291,25 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
 
               <div className="flex flex-col gap-2.5 rounded-panel border border-border bg-surface p-3.5 px-4">
                 <span className="text-caption font-semibold uppercase tracking-[0.06em] text-accent-light">
-                  Przykładowy anonimowy alias
+                  Twój anonimowy alias
                 </span>
                 <div className="flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <Avatar alias={previewAlias} tone="accent" size="md" />
-                    <span className="text-label-lg font-bold text-text">{previewAlias}</span>
+                  <div className="flex items-center gap-2.5" aria-live="polite">
+                    {alias ? (
+                      <>
+                        <Avatar alias={alias} tone="accent" size="md" />
+                        <span
+                          className="text-label-lg font-bold text-text"
+                          data-testid="register-alias"
+                        >
+                          {alias}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-ui text-muted">
+                        {aliasLoading ? 'Losuję alias...' : 'Alias wylosujemy przy rejestracji'}
+                      </span>
+                    )}
                   </div>
                   <Button
                     type="button"
@@ -263,15 +317,21 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
                     size="sm"
                     icon={<RotateCcw size={14} className="text-accent" />}
                     onClick={handleRerollAlias}
-                    disabled={submitting}
+                    disabled={submitting || aliasLoading}
                   >
                     Losuj
                   </Button>
                 </div>
-                <span className="text-caption leading-[1.45] text-muted">
-                  To jest przykładowy podgląd formatu. Właściwy, unikalny alias zostanie
-                  automatycznie wygenerowany i przydzielony przez system podczas rejestracji.
-                </span>
+                {errors.alias ? (
+                  <span role="alert" className="text-caption text-danger">
+                    {errors.alias}
+                  </span>
+                ) : (
+                  <span className="text-caption leading-[1.45] text-muted">
+                    Pod tym aliasem inni zobaczą Twoje cele i wpisy. Nie podoba Ci się? Wylosuj
+                    inny.
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-col gap-1">

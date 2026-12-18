@@ -11,8 +11,18 @@ export interface CredentialsInput {
   password: string
 }
 
-export type RegisterInput = CredentialsInput
+export interface RegisterInput extends CredentialsInput {
+  /** Alias wylosowany w formularzu (apiSuggestAlias). Bez niego serwer losuje sam. */
+  alias?: string
+}
 export type LoginInput = CredentialsInput
+
+/**
+ * GET /api/auth/alias: losuje wolny alias do pokazania w formularzu rejestracji
+ */
+export function apiSuggestAlias(): Promise<{ alias: string }> {
+  return apiRequest<{ alias: string }>('/api/auth/alias', { method: 'GET' })
+}
 
 /**
  * POST /api/auth/register: tworzy konto z aliasem i od razu loguje (US01)

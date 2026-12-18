@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HttpError } from '../../src/utils/httpError.js'
-import { parseCredentials } from '../../src/utils/validation.js'
+import { parseCredentials, parseRegistration } from '../../src/utils/validation.js'
 
 const register = { checkPasswordRules: true }
 const login = { checkPasswordRules: false }
@@ -91,6 +91,42 @@ describe('parseCredentials (US01)', () => {
     })
     expect(fieldErrors({ email: 'a@b.pl', password: '' }, login)).toEqual({
       password: 'Podaj hasło',
+    })
+  })
+})
+
+describe('parseRegistration (US01, alias z formularza)', () => {
+  const body = { email: 'Test@SecretGoals.pl', password: 'haslo1234' }
+
+  it('przekazuje wylosowany alias', () => {
+    expect(parseRegistration({ ...body, alias: 'CichyLis42' })).toEqual({
+      email: 'test@secretgoals.pl',
+      password: 'haslo1234',
+      alias: 'CichyLis42',
+    })
+  })
+
+  it('bez aliasu zwraca same dane logowania', () => {
+    expect(parseRegistration({ ...body, alias: '' })).toEqual({
+      email: 'test@secretgoals.pl',
+      password: 'haslo1234',
+    })
+  })
+
+  it('zbiera błąd aliasu razem z błędami e-maila i hasła', () => {
+    const error = (() => {
+      try {
+        parseRegistration({ email: '', password: 'x', alias: 'JanKowalski12' })
+      } catch (e) {
+        return e as HttpError
+      }
+    })()
+
+    expect(error?.status).toBe(400)
+    expect(error?.fields).toEqual({
+      alias: expect.any(String),
+      email: expect.any(String),
+      password: expect.any(String),
     })
   })
 })

@@ -76,6 +76,28 @@ describe('registerUser (US01)', () => {
     expect(create).toHaveBeenCalledTimes(3)
   })
 
+  it('zapisuje alias wybrany w formularzu zamiast losować nowy', async () => {
+    create.mockResolvedValue({ id: 'u1', alias: 'NocnyRyś64', email: credentials.email } as never)
+
+    const user = await registerUser({ ...credentials, alias: 'NocnyRyś64' })
+
+    expect(user.alias).toBe('NocnyRyś64')
+    expect(create.mock.calls[0]?.[0].data.alias).toBe('NocnyRyś64')
+    expect(generateUniqueAlias).not.toHaveBeenCalled()
+  })
+
+  it('wybrany alias zajęty w tym samym momencie: 409 bez losowania innego', async () => {
+    create.mockRejectedValue(uniqueViolation())
+
+    const error = await registerUser({ ...credentials, alias: 'NocnyRyś64' }).catch(
+      (e: unknown) => e
+    )
+
+    expect(error).toMatchObject({ status: 409, fields: { alias: expect.any(String) } })
+    expect(create).toHaveBeenCalledOnce()
+    expect(generateUniqueAlias).not.toHaveBeenCalled()
+  })
+
   it('inny błąd bazy przekazuje dalej bez ponawiania', async () => {
     create.mockRejectedValue(new Error('SQLITE_BUSY'))
 

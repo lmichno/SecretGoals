@@ -79,6 +79,24 @@ function randomAlias(digits: number): string {
   return `${pick(ADJECTIVES)}${pick(NOUNS)}${randomInt(min, min * 10)}`
 }
 
+// Liczba na końcu aliasu: 2 cyfry, a gdy krótkie warianty się kończą, 4 (bez zera na początku)
+const ALIAS_NUMBER_PATTERN = /^[1-9](\d|\d{3})$/
+
+/**
+ * Sprawdza, czy alias ma format z generatora: przymiotnik i rzeczownik z naszych list + liczba.
+ * Dzięki temu przy rejestracji przyjmujemy wylosowany alias, ale nie dowolny tekst
+ * (np. prawdziwe imię), zgodnie z ADR-007.
+ */
+export function isGeneratedAlias(alias: string): boolean {
+  return ADJECTIVES.some((adjective) => {
+    if (!alias.startsWith(adjective)) return false
+    const rest = alias.slice(adjective.length)
+    return NOUNS.some(
+      (noun) => rest.startsWith(noun) && ALIAS_NUMBER_PATTERN.test(rest.slice(noun.length))
+    )
+  })
+}
+
 /**
  * Losuje alias w formacie przymiotnik + rzeczownik + liczba (np. "CichyLis42") i sprawdza,
  * czy nikt go jeszcze nie ma (ADR-007). Gdy krótkie warianty się kończą, wydłuża liczbę.

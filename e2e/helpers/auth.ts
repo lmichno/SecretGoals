@@ -28,6 +28,12 @@ export async function registerViaUi(page: Page, credentials: TestCredentials): P
   await page.locator('#auth-password').fill(credentials.password)
   await page.locator('#auth-password-repeat').fill(credentials.password)
   await page.getByRole('checkbox').check()
+
+  // Alias z formularza musi trafić do konta (błąd z 2026-12-18: konto dostawało inny)
+  const formAlias = page.getByTestId('register-alias')
+  await expect(formAlias).toHaveText(ALIAS_PATTERN)
+  const chosenAlias = (await formAlias.textContent())?.trim() ?? ''
+
   await page.getByRole('button', { name: 'Załóż konto' }).click()
 
   await expect(page.getByRole('heading', { name: 'Witaj w Secret Goals' })).toBeVisible()
@@ -36,6 +42,7 @@ export async function registerViaUi(page: Page, credentials: TestCredentials): P
   const alias = (await aliasLocator.textContent())?.trim() ?? ''
 
   expect(alias).toMatch(ALIAS_PATTERN)
+  expect(alias).toBe(chosenAlias)
   return alias
 }
 

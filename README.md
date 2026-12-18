@@ -185,12 +185,13 @@ Przed każdym commitem Husky uruchamia `lint-staged`, który na zmienionych plik
 
 Uwierzytelnianie opisuje ADR-008: token JWT w ciasteczku `httpOnly` (`sg_token`), więc klient nie przechowuje tokenu sam, wystarczy wysyłać żądania na `/api` (proxy Vite).
 
-| Metoda i ścieżka          | Body                  | Odpowiedź                                                                     |
-| :------------------------ | :-------------------- | :---------------------------------------------------------------------------- |
-| `POST /api/auth/register` | `{ email, password }` | `201 { id, alias, email }` + ciasteczko; `400` błędy pól, `409` zajęty e-mail |
-| `POST /api/auth/login`    | `{ email, password }` | `200 { id, alias, email }` + ciasteczko; `401` zły e-mail lub hasło           |
-| `POST /api/auth/logout`   | brak                  | `204`, czyści ciasteczko                                                      |
-| `GET /api/auth/me`        | brak                  | `200 { id, alias, email }` albo `401`                                         |
+| Metoda i ścieżka          | Body                          | Odpowiedź                                                                                                             |
+| :------------------------ | :---------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/auth/alias`     | brak                          | `200 { alias }`: wolny alias do pokazania w formularzu (nie rezerwuje go)                                             |
+| `POST /api/auth/register` | `{ email, password, alias? }` | `201 { id, alias, email }` + ciasteczko; `400` błędy pól (też alias spoza generatora), `409` zajęty e-mail albo alias |
+| `POST /api/auth/login`    | `{ email, password }`         | `200 { id, alias, email }` + ciasteczko; `401` zły e-mail lub hasło                                                   |
+| `POST /api/auth/logout`   | brak                          | `204`, czyści ciasteczko                                                                                              |
+| `GET /api/auth/me`        | brak                          | `200 { id, alias, email }` albo `401`                                                                                 |
 
 Błędy mają kształt `{ "error": "...", "fields": { "email": "..." } }` (ADR-006). Trasy wymagające logowania (np. `/api/goals`) mają middleware `requireAuth`, a id użytkownika w kontrolerze daje `getAuthUserId(req)`.
 

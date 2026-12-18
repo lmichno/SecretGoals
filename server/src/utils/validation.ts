@@ -1,4 +1,5 @@
-import type { Credentials } from '../services/authService.js'
+import { isGeneratedAlias } from '../services/aliasService.js'
+import type { Credentials, RegisterInput } from '../services/authService.js'
 import { HttpError } from './httpError.js'
 
 // Prosty, celowo niezbyt restrykcyjny wzór: coś@coś.domena, bez spacji
@@ -42,4 +43,36 @@ export function parseCredentials(
   }
 
   return { email, password }
+}
+
+/**
+ * Dane rejestracji: e-mail i hasło jak wyżej oraz opcjonalny alias wylosowany w formularzu.
+ * Alias musi mieć format z generatora (ADR-007), więc nie da się wpisać własnego tekstu.
+ */
+export function parseRegistration(body: unknown): RegisterInput {
+  const data = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
+  let fields: Record<string, string> = {}
+  let credentials: Credentials | null = null
+  try {
+    credentials = parseCredentials(body, { checkPasswordRules: true })
+  } catch (error) {
+    if (!(error instanceof HttpError) || !error.fields) throw error
+    fields = { ...error.fields }
+  }
+
+  const rawAlias = data.alias
+  let alias: string | undefined
+  if (rawAlias !== undefined && rawAlias !== null && rawAlias !== '') {
+    if (typeof rawAlias !== 'string' || !isGeneratedAlias(rawAlias)) {
+      fields.alias = 'Niepoprawny alias. Wylosuj nowy.'
+    } else {
+      alias = rawAlias
+    }
+  }
+
+  if (Object.keys(fields).length > 0 || !credentials) {
+    throw new HttpError(400, 'Popraw zaznaczone pola', fields)
+  }
+
+  return alias ? { ...credentials, alias } : credentials
 }
