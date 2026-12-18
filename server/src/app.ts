@@ -30,7 +30,10 @@ app.get('/metrics', async (_req, res) => {
   res.send(await registry.metrics())
 })
 
-app.use('/api', cors({ origin: ALLOWED_ORIGINS, credentials: true }))
+app.use(
+  '/api',
+  cors({ origin: ALLOWED_ORIGINS, credentials: true, exposedHeaders: ['X-Request-Id'] })
+)
 app.use(express.json())
 app.use(cookieParser())
 

@@ -3,26 +3,51 @@ import { config } from './config.js'
 import { logger } from './logger.js'
 import prisma from './prisma.js'
 
+const SHUTDOWN_TIMEOUT_MS = 10_000
+
 const server = app.listen(config.port, () => {
   logger.info({ port: config.port }, 'Serwer Express uruchomiony')
 })
 
 let shuttingDown = false
 
-function shutdown(signal: NodeJS.Signals) {
+function shutdown(reason: string, exitCode = 0) {
   if (shuttingDown) return
   shuttingDown = true
-  logger.info({ signal }, 'Zamykanie serwera Express')
-  server.close(async () => {
+
+  const forceExitTimer = setTimeout(() => {
+    logger.fatal(
+      { reason, timeoutMs: SHUTDOWN_TIMEOUT_MS },
+      'Przekroczono czas zamykania serwera — wymuszanie wyjścia'
+    )
+    process.exit(1)
+  }, SHUTDOWN_TIMEOUT_MS)
+  forceExitTimer.unref()
+
+  logger.info({ reason, exitCode }, 'Zamykanie serwera Express')
+  server.close(async (closeErr) => {
     try {
+      if (closeErr) {
+        logger.error({ err: closeErr }, 'Błąd zamykania serwera HTTP')
+      }
       await prisma.$disconnect()
-      process.exit(0)
+      clearTimeout(forceExitTimer)
+      process.exit(closeErr ? 1 : exitCode)
     } catch (err) {
       logger.error({ err }, 'Błąd zamykania połączenia z bazą')
+      clearTimeout(forceExitTimer)
       process.exit(1)
     }
   })
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'))
-process.on('SIGINT', () => shutdown('SIGINT'))
+process.on('SIGTERM', () => shutdown('SIGTERM', 0))
+process.on('SIGINT', () => shutdown('SIGINT', 0))
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'Nieobsłużony wyjątek procesu (uncaughtException)')
+  shutdown('uncaughtException', 1)
+})
+process.on('unhandledRejection', (reason) => {
+  logger.fatal({ err: reason }, 'Nieobsłużone odrzucenie obietnicy (unhandledRejection)')
+  shutdown('unhandledRejection', 1)
+})
