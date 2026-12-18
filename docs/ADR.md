@@ -1169,21 +1169,26 @@ Grafana Faro. Mimo solidnych podstaw (`errorHandler` z ADR-006, transakcje z `FO
      zakończenie procesu, żeby wiszące połączenia nie blokowały deployu.
 2. **Semantyczna klasyfikacja błędów i korelacja żądań (`server/src/logger.ts`,
    `server/src/middleware/errorHandler.ts`):**
-   - Każde żądanie dostaje `req.id` (`pino-http` przejmuje poprawny nagłówek `X-Request-Id` z proxy
-     lub generuje UUID) i zwraca nagłówek `X-Request-Id` w odpowiedzi.
+   - Każde żądanie dostaje `req.id` (`pino-http` przejmuje poprawny nagłówek `X-Request-Id`, jeśli
+     go dostanie, a w przeciwnym razie generuje UUID) i zwraca nagłówek `X-Request-Id` w odpowiedzi.
+     Caddy w `vps-iac` dziś tego nagłówka nie ustawia, więc na produkcji id generuje backend.
    - Rozszerzamy `errorHandler` (jako siatkę bezpieczeństwa za priorytetowym `HttpError`):
      niedostępność bazy / timeout puli (`P1001`, `P1002`, `P2024`, kody połączeniowe `pg`,
-     `PrismaClientInitializationError`) → **`503`**, konflikt/deadlock (`P2034`, `P2002`, `40P01`,
-     `40001`) → **`409`**, brak rekordu (`P2025`) → **`404`**, zbyt duża treść (`entity.too.large`)
+     `PrismaClientInitializationError`) → **`503`**, konflikt/deadlock (`P2034`, `40P01`, `40001`)
+     → **`409`** „Konflikt zapisu danych. Spróbuj ponownie.”, naruszenie unikalności (`P2002`,
+     `23505`) → **`409`** „Taki rekord już istnieje.” (ponowienie nie pomoże), brak rekordu (`P2025`) → **`404`**, zbyt duża treść (`entity.too.large`)
      → **`413`**, pozostałe błędy → **`500`**.
    - Dla odpowiedzi **`5xx`** rozszerzamy kontrakt z ADR-006 o opcjonalne pole `requestId`
      (`{ error, requestId }`). Dla błędów `4xx` kontrakt `{ error, fields? }` pozostaje bez zmian.
 3. **Odtwarzanie na backendzie (`server/src/utils/dbRetry.ts`, `healthController.ts`):**
    - Helper `withDbRetry` owija transakcje zapisu z `FOR UPDATE` (`createGoal`, `addProgress`,
-     `deleteProgress`). Ponawia **wyłącznie** przejściowe błędy bazy (deadlock `40P01`, serializacja
-     `40001`/`P2034`, chwilowa niedostępność/timeout puli) — maksymalnie 2 ponowienia (3 próby) z
-     opóźnieniem ~100 ms → ~250 ms + jitter i logiem `logger.warn`. Nigdy nie ponawia `HttpError`
-     (4xx) ani błędów walidacji.
+     `deleteProgress`). Ponawia **wyłącznie** błędy, po których transakcja na pewno nie została
+     zatwierdzona: deadlock `40P01`, serializacja `40001`/`P2034` (baza zrobiła `ROLLBACK`) oraz
+     nieudane nawiązanie połączenia i timeout puli (`P1001`, `P2024`, `ECONNREFUSED` itd.: zapytanie
+     nie wyszło) — maksymalnie 2 ponowienia (3 próby) z opóźnieniem ~100 ms → ~250 ms + jitter i
+     logiem `logger.warn`. Nigdy nie ponawia `HttpError` (4xx), błędów walidacji ani zerwanego w
+     trakcie połączenia (`ECONNRESET`, `57P01`, `08006`, `P1002` itd.): połączenie mogło paść już po
+     `COMMIT`, więc ponowienie `createGoal` utworzyłoby drugi cel. Takie błędy od razu dają `503`.
    - `GET /api/health` nakłada timeout **3 s** na `SELECT 1` i przy błędzie lub przekroczeniu czasu
      zwraca **`503 Service Unavailable`**.
 4. **Odporność komunikacji na frontendzie (`client/src/api/client.ts`, `useOnlineStatus.ts`,
@@ -1191,9 +1196,12 @@ Grafana Faro. Mimo solidnych podstaw (`errorHandler` z ADR-006, transakcje z `FO
    - `apiRequest` używa `AbortController` z domyślnym timeoutem **15 s**, bezpiecznie parsuje
      odpowiedzi (uszkodzony JSON nie rzuca surowego `SyntaxError`), a dla odpowiedzi nie-JSON (np.
      strona HTML `502` z Caddy) zachowuje czytelny komunikat użytkownika zamiast surowego HTML.
-   - `ApiError` przyjmuje opcjonalne pole `requestId`.
+   - `ApiError` przyjmuje opcjonalne pole `requestId`. Przy `5xx` komunikat dostaje dopisek
+     „Kod błędu: abc12345” (8 pierwszych znaków `requestId`; w VictoriaLogs `requestId:abc12345*`),
+     a błąd trafia do Faro z `requestId`, statusem, metodą i ścieżką w `context`.
    - Automatyczne ponawianie działa **wyłącznie dla `GET`** (max 2 ponowienia, 400 ms → 1000 ms)
-     przy błędach sieci (`status === 0`), timeoutach oraz `502`, `503`, `504`. Metody zapisujące
+     przy błędach sieci (`status === 0`) oraz `502`, `503`, `504`. Timeoutu nie ponawiamy: przy
+     wiszącym serwerze dałoby to 3 × 15 s spinnera. Metody zapisujące
      (`POST`, `PATCH`, `DELETE`), błędy `4xx` i żądania przerwane przez `AbortSignal` nie są
      ponawiane automatycznie.
    - Hook `useOnlineStatus` i baner `OfflineBanner` w `AppLayout` sygnalizują brak sieci i znikają
@@ -1224,15 +1232,19 @@ Grafana Faro. Mimo solidnych podstaw (`errorHandler` z ADR-006, transakcje z `FO
 ### Konsekwencje
 
 - (+) Krótkie restarty kontenera i przejściowe konflikty w bazie odzyskują się automatycznie bez
-  ekranów błędu, a duplikacja zapisów (`POST`/`PATCH`/`DELETE`) pozostaje wykluczona.
-- (+) Błędy `5xx` w aplikacji i logach Pino można jednoznacznie powiązać przez `X-Request-Id` /
-  `requestId`.
+  ekranów błędu. Klient nie ponawia zapisów (`POST`/`PATCH`/`DELETE`), a backend ponawia transakcję
+  tylko wtedy, gdy na pewno nie została zatwierdzona, więc ponowienia nie dublują zapisów.
+- (+) Błędy `5xx` widoczne u użytkownika (kod błędu) i w Faro można powiązać z logami Pino przez
+  `X-Request-Id` / `requestId`.
 - (+) Awaria renderowania na jednej podstronie nie odcina użytkownika od nawigacji i pozwala na
   miękkie odzyskanie stanu bez pełnego przeładowania strony.
 - (−) Strategia _fail fast_ wymaga w konfiguracji Dockera polityki automatycznego restartu kontenera
-  backendu (`restart: unless-stopped` lub `restart: always`).
-- (−) Nieudane żądanie `GET` przy niedostępnym backendzie zwróci błąd po ok. 1,4 s opóźnień retry
-  (400 ms + 1000 ms).
+  backendu. Spełnione: `roles/app_host/templates/compose.yml.j2` w repo `vps-iac` ma
+  `restart: unless-stopped` dla `backend`, a healthcheck compose odpytuje `/api/health` (dla `503`
+  `wget` też zwraca błąd, więc kontrakt „2xx tylko przy działającej bazie” się nie zmienia).
+- (−) Nieudane żądanie `GET` przy niedostępnym backendzie (szybki błąd sieci albo `502`–`504`)
+  zwróci błąd po ok. 1,4 s opóźnień retry (400 ms + 1000 ms) plus czas trzech prób. Przy wiszącym
+  serwerze błąd pojawi się po timeoucie 15 s, bez ponawiania.
 
 ---
 
