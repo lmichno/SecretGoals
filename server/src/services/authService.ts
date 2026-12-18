@@ -26,7 +26,21 @@ export interface Credentials {
   password: string
 }
 
-export async function registerUser({ email, password }: Credentials): Promise<CurrentUser> {
+export interface RegisterInput extends Credentials {
+  /** Alias wylosowany w formularzu (GET /api/auth/alias). Bez niego serwer losuje sam. */
+  alias?: string
+}
+
+const ALIAS_TAKEN_ERROR = () =>
+  new HttpError(409, 'Ten alias jest już zajęty', {
+    alias: 'Ktoś właśnie zajął ten alias. Wylosuj inny.',
+  })
+
+export async function registerUser({
+  email,
+  password,
+  alias: chosenAlias,
+}: RegisterInput): Promise<CurrentUser> {
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } })
   if (existing) {
     throw new HttpError(409, 'Konto z tym adresem e-mail już istnieje', {
@@ -34,10 +48,20 @@ export async function registerUser({ email, password }: Credentials): Promise<Cu
     })
   }
 
+  if (chosenAlias) {
+    const aliasTaken = await prisma.user.findUnique({
+      where: { alias: chosenAlias },
+      select: { id: true },
+    })
+    if (aliasTaken) throw ALIAS_TAKEN_ERROR()
+  }
+
   const passwordHash = await hash(password, BCRYPT_COST)
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const alias = await generateUniqueAlias()
+  // Wybrany alias próbujemy zapisać raz; losowy losujemy ponownie przy kolizji
+  const attempts = chosenAlias ? 1 : 3
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const alias = chosenAlias ?? (await generateUniqueAlias())
     try {
       return await prisma.user.create({
         data: { email, passwordHash, alias },
@@ -53,7 +77,8 @@ export async function registerUser({ email, password }: Credentials): Promise<Cu
           email: 'Ten adres e-mail jest już zajęty',
         })
       }
-      // Kolizja aliasu: losujemy jeszcze raz
+      // Kolizja aliasu: wybrany ktoś zajął w tym samym momencie, losowy losujemy jeszcze raz
+      if (chosenAlias) throw ALIAS_TAKEN_ERROR()
     }
   }
   throw new Error('Nie udało się utworzyć konta z unikalnym aliasem')

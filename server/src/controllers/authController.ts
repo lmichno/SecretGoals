@@ -1,14 +1,24 @@
 import type { Request, Response } from 'express'
 import { getAuthUserId } from '../middleware/requireAuth.js'
+import { generateUniqueAlias } from '../services/aliasService.js'
 import * as authService from '../services/authService.js'
 import { clearAuthCookie, setAuthCookie } from '../utils/authCookie.js'
 import { HttpError } from '../utils/httpError.js'
-import { parseCredentials } from '../utils/validation.js'
+import { parseCredentials, parseRegistration } from '../utils/validation.js'
 
-/** POST /api/auth/register: tworzy konto z aliasem i od razu loguje (US01) */
+/**
+ * GET /api/auth/alias: losuje wolny alias do podglądu w formularzu rejestracji.
+ * Nie rezerwuje go; zajętość sprawdzamy jeszcze raz przy rejestracji.
+ */
+export async function suggestAlias(_req: Request, res: Response) {
+  res.set('Cache-Control', 'no-store')
+  res.json({ alias: await generateUniqueAlias() })
+}
+
+/** POST /api/auth/register: tworzy konto z aliasem wybranym w formularzu i od razu loguje (US01) */
 export async function register(req: Request, res: Response) {
-  const credentials = parseCredentials(req.body, { checkPasswordRules: true })
-  const user = await authService.registerUser(credentials)
+  const input = parseRegistration(req.body)
+  const user = await authService.registerUser(input)
 
   setAuthCookie(res, authService.signAuthToken(user.id))
   res.status(201).json(user)
