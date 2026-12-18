@@ -27,7 +27,8 @@
         "allow": ["**/*.css", "dotenv/config"]
       }
     ],
-    "typescript/no-explicit-any": "error"
+    "typescript/no-explicit-any": "error",
+    "no-underscore-dangle": ["warn", { "allow": ["_count"] }]
   },
   "ignorePatterns": [
     "**/node_modules/**",

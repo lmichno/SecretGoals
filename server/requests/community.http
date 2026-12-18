@@ -1,0 +1,46 @@
+# Ręczne żądania do API Społeczności (US04). Otwórz w VS Code z rozszerzeniem REST Client
+# (humao.rest-client). Serwer: npm run dev:server. Kontrakt: docs/api/community.md
+# Najpierw zaloguj się kontem demo (requests/goals.http), id wpisu weź z feedu.
+
+@api = http://localhost:5000/api
+@postId = WKLEJ-ID-WPISU
+@commentId = WKLEJ-ID-KOMENTARZA
+
+### Feed „Dla Ciebie”
+GET {{api}}/feed
+
+### Podobne cele, po 5 na stronę
+GET {{api}}/feed?filter=similar&limit=5
+
+### Kamienie milowe
+GET {{api}}/feed?filter=milestones
+
+### Poradniki
+GET {{api}}/feed?filter=guides
+
+### Jeden wpis
+GET {{api}}/posts/{{postId}}
+
+### Wspieram
+POST {{api}}/posts/{{postId}}/support
+
+### Cofnij wsparcie
+DELETE {{api}}/posts/{{postId}}/support
+
+### Komentarze pod wpisem
+GET {{api}}/posts/{{postId}}/comments
+
+### US04 sc. 1: dodanie komentarza
+POST {{api}}/posts/{{postId}}/comments
+Content-Type: application/json
+
+{ "content": "Trzymam kciuki za kolejny dzień!" }
+
+### US04 sc. 2: pusty komentarz (400)
+POST {{api}}/posts/{{postId}}/comments
+Content-Type: application/json
+
+{ "content": "   " }
+
+### Usunięcie komentarza
+DELETE {{api}}/posts/{{postId}}/comments/{{commentId}}

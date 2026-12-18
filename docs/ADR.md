@@ -40,6 +40,9 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-018 | Testy API: Vitest + Supertest na osobnej bazie                    | Zaakceptowana | Tak       | Deweloperski      |
 | ADR-019 | Reguły postępu, serii i kamieni milowych (US03)                   | Zaakceptowana | Tak       | Logiczny, Procesu |
 | ADR-020 | Trwałe usuwanie celu (`DELETE /api/goals/:id`)                    | Zaakceptowana | Tak       | Logiczny, Dane    |
+| ADR-021 | Narzędzia do testów wydajnościowych (k6) i E2E/UAT (Playwright)   | Zaakceptowana | Tak       | Deweloperski      |
+| ADR-022 | Biblioteka animacji: Motion + canvas-confetti                     | Zaakceptowana | Tak       | Deweloperski      |
+| ADR-023 | Społeczność: feed, „Wspieram” i komentarze (US04)                 | Zaakceptowana | Tak       | Logiczny, Procesu |
 
 Wymagania, z których wynikają decyzje (widok „+1”, czyli przypadki użycia), są w
 [`docs/user-stories_and_use-case/user_stories.md`](user-stories_and_use-case/user_stories.md)
@@ -579,7 +582,7 @@ Musieliśmy zdefiniować „podobieństwo” tak, żeby dało się je zaimplemen
 - Odpowiada za to `GET /api/goals/:id/peer`, który zwraca post celu rówieśnika (alias, tytuł,
   krótkie podsumowanie postępu) albo `204`, gdy nikt nie pasuje (UI wtedy nie pokazuje sekcji).
 - Przycisk „Wspieram” tworzy rekord `Support` dla tego posta (`POST /api/posts/:id/support`).
-  Ponowne kliknięcie nie tworzy duplikatu.
+  Ponowne kliknięcie nie tworzy duplikatu. Cofnięcie to `DELETE` na tym samym adresie (ADR-023, wdrożone w US04).
 
 ### Rozważone alternatywy
 
@@ -1078,6 +1081,57 @@ poszanowaniem ustawienia `prefers-reduced-motion` i bez rozchwiania automatyczny
 - (+) Natychmiastowe przejście do docelowego stanu przy `prefers-reduced-motion: reduce`, zachowujące
   stabilność testów E2E przy jednoczesnych pełnych animacjach w trybie demo i dla użytkowników.
 - (−) Przyrost produkcyjnej paczki klienta o ok. 40 KB gzip dla dwóch nowych zależności.
+
+---
+
+## ADR-023: Społeczność: feed, „Wspieram” i komentarze (US04)
+
+**Status:** Zaakceptowana · **Data:** 2026-12-18
+
+### Kontekst
+
+Po US02 i US03 wpisy w Społeczności powstają same (publiczny cel, meldunek z notatką, kamień
+milowy), ale nie było jak ich przeglądać, wspierać ani komentować. Flow 5 z prototypu zakłada feed
+z filtrami, serce „Wspieram”, panel komentarzy i przycisk „Wpis”. Musieliśmy ustalić, kto co
+widzi, jak działa przełącznik wsparcia i kto może usuwać komentarze.
+
+### Decyzja
+
+- **Widoczność wpisu:** każdy zalogowany widzi poradnik zespołu oraz posty celów publicznych,
+  które nie są zarchiwizowane. Archiwizacja celu chowa jego posty, a cel zakończony zostaje w
+  feedzie. Wpis niewidoczny daje `404` we wszystkich endpointach (wpis, wsparcie, komentarze), bez
+  zdradzania, że istnieje. Jeden warunek (`visiblePostWhere` w `feedService.ts`) pilnuje wszystkich
+  ścieżek.
+- **Feed** (`GET /api/feed`): od najnowszych, kursor (ADR-006), filtry `all` („Dla Ciebie”),
+  `similar` („Podobne cele”: cudze wpisy z kategorii moich aktywnych celów, ADR-012),
+  `milestones`, `guides`. Własne wpisy są w feedzie z flagą `isMine`.
+- **Obiekt wpisu** niesie alias autora, cel z publicznym wycinkiem statystyk (te same funkcje co
+  ekran celu, ADR-019), wpis postępu, liczniki wsparć i komentarzy oraz `supportedByMe`. Bez
+  e-maila i id autora (ADR-007).
+- **„Wspieram”:** `POST /api/posts/:id/support` dodaje, `DELETE` cofa; oba są idempotentne i
+  zwracają aktualny licznik. Własnego wpisu nie da się wesprzeć (`403`).
+- **Komentarze:** od najstarszych, do 500 znaków, pusty po `trim` daje `400` „Wpisz treść
+  komentarza”. Usunąć może autor komentarza albo autor wpisu. Edycji komentarzy nie ma.
+- **Własne wpisy z przycisku „Wpis” odkładamy.** Meldunki powstają już z notatki przy postępie
+  (ADR-019), a poradniki dodaje konto zespołu (ADR-011).
+
+Kontrakt dla frontendu: [`docs/api/community.md`](api/community.md).
+
+### Rozważone alternatywy
+
+- **Jeden `POST` jako przełącznik (drugi klik cofa):** prostszy klient, ale ponowienie po błędzie
+  sieci odwróciłoby stan wsparcia.
+- **Komentarze i wsparcie zagnieżdżone w odpowiedzi feedu:** mniej żądań, ale ciężki feed i brak
+  stronicowania komentarzy.
+- **Własne wpisy od razu:** pełny Flow 5, ale dubluje meldunek z postępu i zmienia ADR-011.
+
+### Konsekwencje
+
+- (+) Frontend ma wszystko do zakładki „Społeczność” poza przyciskiem „Wpis”.
+- (+) US05 użyje gotowego wsparcia i obiektu wpisu przy rówieśniku.
+- (+) Autor wpisu może posprzątać komentarze pod swoim wpisem bez osobnej moderacji.
+- (−) Feed liczy statystyki celów przy każdym odczycie strony (jedno zbiorcze zapytanie na stronę).
+- (−) Brak zgłaszania treści i moderacji przez zespół; wrócimy do tego, gdy feed urośnie.
 
 ---
 

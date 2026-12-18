@@ -113,9 +113,9 @@ kolejnych historii (każda zmiana przez nową migrację, ADR-010).
 | `AuthAccount`   | US01       | tylko w schemacie (czeka na ADR-016)                      |
 | `Goal`          | US02, US05 | częściowo: `GET` i `POST /api/goals` (bez typu i kategorii) |
 | `ProgressEntry` | US03       | używana: zapis, cofanie i historia postępu (3.12.2026)    |
-| `Post`          | US04, US05 | częściowo: posty `goal` (US02), `milestone` i `progress` (US03) |
-| `Comment`       | US04       | tylko w schemacie                                         |
-| `Support`       | US05       | tylko w schemacie                                         |
+| `Post`          | US04, US05 | używana: posty z US02/US03, feed i odczyt wpisu (US04)      |
+| `Comment`       | US04       | używana: lista, dodawanie i usuwanie komentarzy (18.12.2026) |
+| `Support`       | US04, US05 | używana: „Wspieram” w feedzie (18.12.2026)                |
 
 ### 2.1 Diagram
 
