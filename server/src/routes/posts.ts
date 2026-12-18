@@ -1,13 +1,15 @@
 import { Router } from 'express'
+import { getPost } from '../controllers/feedController.js'
 import { updatePost } from '../controllers/postsController.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 
-// Posty Społeczności. Feed, komentarze i wsparcie dojdą w US04 i US05.
+// Posty Społeczności: odczyt (US04), "Pochwal się" (US03)
 const router = Router()
 
 router.use(requireAuth)
 
+router.get('/:id', asyncHandler(getPost))
 router.patch('/:id', asyncHandler(updatePost))
 
 export default router

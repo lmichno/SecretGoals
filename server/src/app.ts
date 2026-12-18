@@ -5,6 +5,7 @@ import { httpLogger } from './logger.js'
 import { metricsMiddleware, registry } from './metrics.js'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'
 import authRoutes from './routes/auth.js'
+import feedRoutes from './routes/feed.js'
 import goalsRoutes from './routes/goals.js'
 import healthRoutes from './routes/health.js'
 import postsRoutes from './routes/posts.js'
@@ -37,6 +38,7 @@ app.use('/api/health', healthRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/goals', goalsRoutes)
 app.use('/api/posts', postsRoutes)
+app.use('/api/feed', feedRoutes)
 
 app.use('/api', notFoundHandler)
 app.use(errorHandler)
