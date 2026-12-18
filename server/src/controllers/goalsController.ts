@@ -21,6 +21,7 @@ export async function getGoal(req: Request, res: Response) {
 export async function createGoal(req: Request, res: Response) {
   const input = parseGoalInput(req.body)
   const goal = await goalsService.createGoal(getAuthUserId(req), input)
+  req.log.info({ event: 'goal.created', goalId: goal.id }, 'goal created')
   res.status(201).json(goal)
 }
 
@@ -28,11 +29,14 @@ export async function createGoal(req: Request, res: Response) {
 export async function updateGoal(req: Request, res: Response) {
   const input = parseGoalUpdate(req.body)
   const goal = await goalsService.updateGoal(getAuthUserId(req), String(req.params.id), input)
+  req.log.info({ event: 'goal.updated', goalId: goal.id }, 'goal updated')
   res.json(goal)
 }
 
 /** DELETE /api/goals/:id: trwałe usunięcie celu wraz z historią i postami */
 export async function deleteGoal(req: Request, res: Response) {
-  await goalsService.deleteGoal(getAuthUserId(req), String(req.params.id))
+  const goalId = String(req.params.id)
+  await goalsService.deleteGoal(getAuthUserId(req), goalId)
+  req.log.info({ event: 'goal.deleted', goalId }, 'goal deleted')
   res.status(204).end()
 }

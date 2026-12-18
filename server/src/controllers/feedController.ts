@@ -15,10 +15,16 @@ export async function getPost(req: Request, res: Response) {
 
 /** POST /api/posts/:id/support (US04): „Wspieram” */
 export async function addSupport(req: Request, res: Response) {
-  res.json(await supportService.setSupport(getAuthUserId(req), String(req.params.id), true))
+  const postId = String(req.params.id)
+  const result = await supportService.setSupport(getAuthUserId(req), postId, true)
+  req.log.info({ event: 'support.added', postId }, 'support added')
+  res.json(result)
 }
 
 /** DELETE /api/posts/:id/support (US04): cofnięcie „Wspieram” */
 export async function removeSupport(req: Request, res: Response) {
-  res.json(await supportService.setSupport(getAuthUserId(req), String(req.params.id), false))
+  const postId = String(req.params.id)
+  const result = await supportService.setSupport(getAuthUserId(req), postId, false)
+  req.log.info({ event: 'support.removed', postId }, 'support removed')
+  res.json(result)
 }

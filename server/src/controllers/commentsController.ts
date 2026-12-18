@@ -15,20 +15,17 @@ export async function listComments(req: Request, res: Response) {
 
 /** POST /api/posts/:id/comments (US04) */
 export async function addComment(req: Request, res: Response) {
-  const comment = await commentsService.addComment(
-    getAuthUserId(req),
-    String(req.params.id),
-    req.body
-  )
+  const postId = String(req.params.id)
+  const comment = await commentsService.addComment(getAuthUserId(req), postId, req.body)
+  req.log.info({ event: 'comment.created', postId, commentId: comment.id }, 'comment created')
   res.status(201).json(comment)
 }
 
 /** DELETE /api/posts/:id/comments/:commentId (US04) */
 export async function deleteComment(req: Request, res: Response) {
-  await commentsService.deleteComment(
-    getAuthUserId(req),
-    String(req.params.id),
-    String(req.params.commentId)
-  )
+  const postId = String(req.params.id)
+  const commentId = String(req.params.commentId)
+  await commentsService.deleteComment(getAuthUserId(req), postId, commentId)
+  req.log.info({ event: 'comment.deleted', postId, commentId }, 'comment deleted')
   res.status(204).end()
 }
