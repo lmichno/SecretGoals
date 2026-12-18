@@ -85,3 +85,19 @@ describe('„Wspieram” (US04)', () => {
     expect((await request(app).post(`/api/posts/${postId}/support`)).status).toBe(401)
   })
 })
+
+describe('„Wspieram” przy równoczesnych kliknięciach', () => {
+  it('dwa równoległe POST dają jedno wsparcie i żadnego błędu', async () => {
+    const a = (await loggedInAgent('a@secretgoals.pl')).agent
+    const b = (await loggedInAgent('b@secretgoals.pl')).agent
+    const { postId } = await createGoal(b)
+
+    const results = await Promise.all([
+      a.post(`/api/posts/${postId}/support`),
+      a.post(`/api/posts/${postId}/support`),
+    ])
+
+    expect(results.map((r) => r.status)).toEqual([200, 200])
+    expect(await prisma.support.count()).toBe(1)
+  })
+})

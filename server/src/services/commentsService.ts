@@ -95,5 +95,6 @@ export async function deleteComment(
   if (comment.authorId !== userId && post.authorId !== userId) {
     throw new HttpError(403, 'Możesz usuwać tylko swoje komentarze i komentarze pod swoim wpisem')
   }
-  await prisma.comment.delete({ where: { id: commentId } })
+  // deleteMany: równoległe usunięcie tego samego komentarza nie kończy się błędem 500
+  await prisma.comment.deleteMany({ where: { id: commentId } })
 }

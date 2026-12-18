@@ -20,11 +20,8 @@ export async function setSupport(
   if (post.authorId === userId) throw new HttpError(403, 'Nie możesz wspierać własnego wpisu')
 
   if (on) {
-    await prisma.support.upsert({
-      where: { postId_userId: { postId, userId } },
-      update: {},
-      create: { postId, userId },
-    })
+    // skipDuplicates: dwa równoczesne kliknięcia nie kończą się błędem unikalności
+    await prisma.support.createMany({ data: [{ postId, userId }], skipDuplicates: true })
   } else {
     await prisma.support.deleteMany({ where: { postId, userId } })
   }
