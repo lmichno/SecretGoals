@@ -195,10 +195,12 @@ Uwierzytelnianie opisuje ADR-008: token JWT w ciasteczku `httpOnly` (`sg_token`)
 
 Błędy mają kształt `{ "error": "...", "fields": { "email": "..." } }` (ADR-006). Trasy wymagające logowania (np. `/api/goals`) mają middleware `requireAuth`, a id użytkownika w kontrolerze daje `getAuthUserId(req)`.
 
-## Decyzje architektoniczne
+## Decyzje architektoniczne i obserwowalność
 
-Decyzje architektoniczne (stack, warstwy, API, logowanie, model danych) są w
-[docs/ADR.md](docs/ADR.md).
+- Decyzje architektoniczne (stack, warstwy, API, logowanie, model danych) są w
+  [docs/ADR.md](docs/ADR.md).
+- Rejestrowanie zdarzeń (przepływ logów, tabela zdarzeń, zasady RODO, retencja i przykładowe
+  zapytania w Grafanie) opisuje [docs/logging.md](docs/logging.md).
 
 ## Prototyp UI
 

@@ -16,7 +16,9 @@ FROM node:24-alpine AS runtime
 
 WORKDIR /app
 
+ARG APP_VERSION=dev
 ENV NODE_ENV=production
+ENV APP_VERSION=$APP_VERSION
 ENV NODE_OPTIONS=--max-old-space-size=384
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 

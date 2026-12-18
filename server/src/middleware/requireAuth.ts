@@ -28,6 +28,9 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   }
 
   req.userId = userId
+  if (req.log) {
+    req.log = req.log.child({ userId })
+  }
   next()
 }
 

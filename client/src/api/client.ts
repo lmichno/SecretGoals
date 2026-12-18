@@ -1,4 +1,4 @@
-import { reportError } from '../faro'
+import { reportError, reportEvent } from '../faro'
 
 const DEFAULT_TIMEOUT_MS = 15_000
 const GET_RETRY_DELAYS_MS = [400, 1000] as const
@@ -29,9 +29,13 @@ export class ApiError extends Error {
 
 /** Timeout żądania. Nie ponawiamy go: wiszący serwer dałby 3 × 15 s spinnera. */
 class ApiTimeoutError extends ApiError {
-  constructor() {
-    super(0, TIMEOUT_ERROR_MESSAGE)
+  constructor(requestId?: string) {
+    super(0, TIMEOUT_ERROR_MESSAGE, undefined, requestId)
   }
+}
+
+function sanitizeTelemetryPath(path: string): string {
+  return path.split('?')[0] ?? path
 }
 
 /** Krótki kod błędu do pokazania użytkownikowi; w logach szukaj prefiksem, np. requestId:abc12345* */
@@ -138,6 +142,8 @@ async function executeAttempt<T>(
       throw new ApiError(0, NETWORK_ERROR_MESSAGE)
     }
 
+    const headerRequestId = response.headers.get('x-request-id') ?? undefined
+
     // 204 No Content
     if (response.status === 204) {
       return undefined as T
@@ -152,7 +158,7 @@ async function executeAttempt<T>(
       data = isJson ? await response.json() : await response.text()
     } catch (err) {
       if (timedOut) {
-        throw new ApiTimeoutError()
+        throw new ApiTimeoutError(headerRequestId)
       }
       if (callerSignal?.aborted) {
         throw err
@@ -182,9 +188,8 @@ async function executeAttempt<T>(
         }
       }
 
-      if (!requestId && response.status >= 500) {
-        const headerId = response.headers.get('x-request-id')
-        if (headerId) requestId = headerId
+      if (!requestId && response.status >= 500 && headerRequestId) {
+        requestId = headerRequestId
       }
 
       if (requestId && response.status >= 500) {
@@ -195,8 +200,7 @@ async function executeAttempt<T>(
     }
 
     if (parseFailed) {
-      const headerId = response.headers.get('x-request-id') ?? undefined
-      throw new ApiError(response.status, INVALID_RESPONSE_MESSAGE, undefined, headerId)
+      throw new ApiError(response.status, INVALID_RESPONSE_MESSAGE, undefined, headerRequestId)
     }
 
     return data as T
@@ -231,11 +235,31 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         (err.status === 0 || RETRYABLE_STATUSES.has(err.status))
 
       if (!canRetry || !isRetryable || attempt >= GET_RETRY_DELAYS_MS.length) {
-        if (err instanceof ApiError && err.status >= 500) {
+        const attempts = attempt + 1
+        const cleanPath = sanitizeTelemetryPath(path)
+
+        if (err instanceof ApiTimeoutError) {
+          reportEvent('api.timeout', {
+            method,
+            path: cleanPath,
+            attempts: String(attempts),
+            timeoutMs: String(timeoutMs),
+            ...(err.requestId ? { requestId: err.requestId } : {}),
+          })
+        } else if (err instanceof ApiError && err.status === 0) {
+          reportEvent('api.network_error', {
+            method,
+            path: cleanPath,
+            attempts: String(attempts),
+            online: String(typeof navigator === 'undefined' ? true : navigator.onLine),
+            ...(err.requestId ? { requestId: err.requestId } : {}),
+          })
+        } else if (err instanceof ApiError && err.status >= 500) {
           reportError(err, {
             status: String(err.status),
             method,
-            path,
+            path: cleanPath,
+            attempts: String(attempts),
             ...(err.requestId ? { requestId: err.requestId } : {}),
           })
         }

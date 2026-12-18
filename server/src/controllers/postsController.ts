@@ -4,10 +4,8 @@ import * as postsService from '../services/postsService.js'
 
 /** PATCH /api/posts/:id (US03): tekst "Pochwal się" na moim poście kamienia milowego */
 export async function updatePost(req: Request, res: Response) {
-  const post = await postsService.setMilestoneText(
-    getAuthUserId(req),
-    String(req.params.id),
-    req.body
-  )
+  const postId = String(req.params.id)
+  const post = await postsService.setMilestoneText(getAuthUserId(req), postId, req.body)
+  req.log.info({ event: 'post.updated', postId: post.id }, 'post updated')
   res.json(post)
 }

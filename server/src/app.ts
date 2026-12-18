@@ -1,7 +1,8 @@
 import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
-import { httpLogger } from './logger.js'
+import type pino from 'pino'
+import { createHttpLogger, httpLogger } from './logger.js'
 import { metricsMiddleware, registry } from './metrics.js'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'
 import authRoutes from './routes/auth.js'
@@ -13,35 +14,45 @@ import postsRoutes from './routes/posts.js'
 const ALLOWED_ORIGINS = ['https://io.pamelo.pl', 'https://main.io.pamelo.pl']
 
 /**
+ * Tworzy aplikację Express bez nasłuchiwania na porcie. Pozwala testom (Supertest)
+ * przekazać własny logger Pino i weryfikować strukturalne logi bez ruszania globalnego loggera.
+ */
+export function createApp(customLogger?: pino.Logger) {
+  const instance = express()
+
+  // Przed backendem stoi dokładnie jeden proxy (Caddy), więc req.ip ma wskazywać klienta
+  instance.set('trust proxy', 1)
+
+  instance.use(metricsMiddleware)
+  instance.use(customLogger ? createHttpLogger(customLogger) : httpLogger)
+
+  // Metryki dla VictoriaMetrics: poza /api, bez uwierzytelniania i poza ograniczeniem CORS
+  instance.get('/metrics', async (_req, res) => {
+    res.type(registry.contentType)
+    res.send(await registry.metrics())
+  })
+
+  instance.use(
+    '/api',
+    cors({ origin: ALLOWED_ORIGINS, credentials: true, exposedHeaders: ['X-Request-Id'] })
+  )
+  instance.use(express.json())
+  instance.use(cookieParser())
+
+  instance.use('/api/health', healthRoutes)
+  instance.use('/api/auth', authRoutes)
+  instance.use('/api/goals', goalsRoutes)
+  instance.use('/api/posts', postsRoutes)
+  instance.use('/api/feed', feedRoutes)
+
+  instance.use('/api', notFoundHandler)
+  instance.use(errorHandler)
+
+  return instance
+}
+
+/**
  * Aplikacja Express bez nasłuchiwania na porcie. Osobno od index.ts, żeby testy (Supertest)
  * mogły z niej korzystać bez uruchamiania serwera (ADR-018).
  */
-export const app = express()
-
-// Przed backendem stoi dokładnie jeden proxy (Caddy), więc req.ip ma wskazywać klienta
-app.set('trust proxy', 1)
-
-app.use(metricsMiddleware)
-app.use(httpLogger)
-
-// Metryki dla VictoriaMetrics: poza /api, bez uwierzytelniania i poza ograniczeniem CORS
-app.get('/metrics', async (_req, res) => {
-  res.type(registry.contentType)
-  res.send(await registry.metrics())
-})
-
-app.use(
-  '/api',
-  cors({ origin: ALLOWED_ORIGINS, credentials: true, exposedHeaders: ['X-Request-Id'] })
-)
-app.use(express.json())
-app.use(cookieParser())
-
-app.use('/api/health', healthRoutes)
-app.use('/api/auth', authRoutes)
-app.use('/api/goals', goalsRoutes)
-app.use('/api/posts', postsRoutes)
-app.use('/api/feed', feedRoutes)
-
-app.use('/api', notFoundHandler)
-app.use(errorHandler)
+export const app = createApp()

@@ -84,20 +84,27 @@ export async function registerUser({
   throw new Error('Nie udało się utworzyć konta z unikalnym aliasem')
 }
 
-/** Zwraca użytkownika, gdy e-mail i hasło pasują, w przeciwnym razie null. */
+export type LoginFailureReason = 'user_not_found' | 'invalid_password' | 'no_password'
+
+export type VerifyCredentialsResult =
+  { ok: true; user: CurrentUser } | { ok: false; reason: LoginFailureReason }
+
+/** Zwraca użytkownika, gdy e-mail i hasło pasują, albo powód odrzucenia (do logów serwera). */
 export async function verifyCredentials({
   email,
   password,
-}: Credentials): Promise<CurrentUser | null> {
+}: Credentials): Promise<VerifyCredentialsResult> {
   const user = await prisma.user.findUnique({
     where: { email },
     select: { ...currentUserSelect, passwordHash: true },
   })
 
   const passwordMatches = await compare(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH)
-  if (!user || !user.passwordHash || !passwordMatches) return null
+  if (!user) return { ok: false, reason: 'user_not_found' }
+  if (!user.passwordHash) return { ok: false, reason: 'no_password' }
+  if (!passwordMatches) return { ok: false, reason: 'invalid_password' }
 
-  return { id: user.id, alias: user.alias, email: user.email }
+  return { ok: true, user: { id: user.id, alias: user.alias, email: user.email } }
 }
 
 export function findCurrentUser(userId: string): Promise<CurrentUser | null> {
