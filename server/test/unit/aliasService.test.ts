@@ -6,7 +6,7 @@ vi.mock('../../src/prisma.js', () => ({
 }))
 
 const { default: prisma } = await import('../../src/prisma.js')
-const { generateUniqueAlias } = await import('../../src/services/aliasService.js')
+const { generateUniqueAlias, isGeneratedAlias } = await import('../../src/services/aliasService.js')
 
 const findUnique = vi.mocked(prisma.user.findUnique)
 const taken = { id: 'zajety' } as never
@@ -65,5 +65,32 @@ describe('generateUniqueAlias (ADR-007)', () => {
 
     // 30 × 30 × 90 kombinacji, więc 20 losowań praktycznie zawsze da kilka różnych wyników
     expect(aliases.size).toBeGreaterThan(1)
+  })
+})
+
+describe('isGeneratedAlias (ADR-007)', () => {
+  it('przyjmuje każdy alias z generatora', async () => {
+    findUnique.mockResolvedValue(null)
+
+    const aliases = await Promise.all(Array.from({ length: 50 }, generateUniqueAlias))
+
+    expect(aliases.every(isGeneratedAlias)).toBe(true)
+  })
+
+  it.each(['CichyLis42', 'WiernySzczyt1234', 'BłękitnyNiedźwiedź10'])('przyjmuje %s', (alias) => {
+    expect(isGeneratedAlias(alias)).toBe(true)
+  })
+
+  it.each([
+    ['własny tekst', 'JanKowalski12'],
+    ['brak liczby', 'CichyLis'],
+    ['zero na początku liczby', 'CichyLis04'],
+    ['3 cyfry', 'CichyLis123'],
+    ['5 cyfr', 'CichyLis12345'],
+    ['małe litery', 'cichylis42'],
+    ['dopisek na końcu', 'CichyLis42 Jan'],
+    ['pusty', ''],
+  ])('odrzuca: %s', (_opis, alias) => {
+    expect(isGeneratedAlias(alias)).toBe(false)
   })
 })

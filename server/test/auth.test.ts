@@ -247,3 +247,61 @@ describe('US01: logowanie i sesja', () => {
     expect(me.status).toBe(401)
   })
 })
+
+// Błąd zgłoszony 2026-12-18: alias wylosowany w formularzu rejestracji nie trafiał do konta
+describe('US01: alias wybrany przy rejestracji', () => {
+  it('GET /api/auth/alias zwraca wolny alias w formacie z generatora', async () => {
+    const res = await request(app).get('/api/auth/alias')
+
+    expect(res.status).toBe(200)
+    expect(res.body.alias).toMatch(/^\p{Lu}\p{Ll}+\p{Lu}\p{Ll}+\d+$/u)
+    expect(res.headers['cache-control']).toBe('no-store')
+  })
+
+  it('konto dostaje alias wylosowany w formularzu', async () => {
+    const { body: suggestion } = await request(app).get('/api/auth/alias')
+    const agent = request.agent(app)
+
+    const res = await agent
+      .post('/api/auth/register')
+      .send({ ...credentials, alias: suggestion.alias })
+    const me = await agent.get('/api/auth/me')
+
+    expect(res.status).toBe(201)
+    expect(res.body.alias).toBe(suggestion.alias)
+    expect(me.body.alias).toBe(suggestion.alias)
+  })
+
+  it('bez aliasu serwer losuje go sam (zgodność wstecz)', async () => {
+    const res = await request(app).post('/api/auth/register').send(credentials)
+
+    expect(res.status).toBe(201)
+    expect(res.body.alias).toEqual(expect.any(String))
+  })
+
+  it('zajęty alias zwraca 409 z błędem pola alias', async () => {
+    await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'pierwszy@secretgoals.pl', password: 'haslo1234', alias: 'CichyLis42' })
+
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ ...credentials, alias: 'CichyLis42' })
+
+    expect(res.status).toBe(409)
+    expect(res.body.fields).toHaveProperty('alias')
+    expect(await prisma.user.count({ where: { email: credentials.email } })).toBe(0)
+  })
+
+  it.each(['JanKowalski12', 'CichyLis', 'CichyLis042', 'CichyLis123', 'cichylis42', 123])(
+    'alias spoza generatora (%s) zwraca 400',
+    async (alias) => {
+      const res = await request(app)
+        .post('/api/auth/register')
+        .send({ ...credentials, alias })
+
+      expect(res.status).toBe(400)
+      expect(res.body.fields).toHaveProperty('alias')
+    }
+  )
+})
