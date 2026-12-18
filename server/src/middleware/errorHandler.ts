@@ -30,6 +30,20 @@ function hasAnyCode(codes: Set<string>, target: Set<string>): boolean {
   return false
 }
 
+function logRequestError(
+  req: Request,
+  level: 'warn' | 'error',
+  err: unknown,
+  requestId: string | undefined,
+  message: string
+) {
+  if (req.log) {
+    req.log[level]({ err }, message)
+    return
+  }
+  logger[level](requestId ? { err, requestId } : { err }, message)
+}
+
 /** Nieznana ścieżka pod /api */
 export function notFoundHandler(_req: Request, _res: Response, next: NextFunction) {
   next(new HttpError(404, 'Nie znaleziono'))
@@ -71,7 +85,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, next: Ne
 
   // Błędy techniczne bazy danych (Prisma / PostgreSQL) nieprzechwycone wcześniej przez serwisy
   if (isDbUnavailableError(err)) {
-    logger.error(requestId ? { err, requestId } : { err }, 'Baza danych chwilowo niedostępna')
+    logRequestError(req, 'error', err, requestId, 'Baza danych chwilowo niedostępna')
     res.status(503).json({
       error: 'Usługa jest chwilowo niedostępna. Spróbuj ponownie za chwilę.',
       ...(requestId ? { requestId } : {}),
@@ -82,13 +96,13 @@ export function errorHandler(err: unknown, req: Request, res: Response, next: Ne
   const dbCodes = extractDbErrorCodes(err)
 
   if (hasAnyCode(dbCodes, DB_UNIQUE_VIOLATION_CODES)) {
-    logger.warn(requestId ? { err, requestId } : { err }, 'Naruszenie unikalności w bazie danych')
+    logRequestError(req, 'warn', err, requestId, 'Naruszenie unikalności w bazie danych')
     res.status(409).json({ error: 'Taki rekord już istnieje.' })
     return
   }
 
   if (hasAnyCode(dbCodes, DB_CONFLICT_CODES)) {
-    logger.warn(requestId ? { err, requestId } : { err }, 'Konflikt zapisu w bazie danych')
+    logRequestError(req, 'warn', err, requestId, 'Konflikt zapisu w bazie danych')
     res.status(409).json({ error: 'Konflikt zapisu danych. Spróbuj ponownie.' })
     return
   }
@@ -98,7 +112,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, next: Ne
     return
   }
 
-  logger.error(requestId ? { err, requestId } : { err }, 'Nieobsłużony błąd')
+  logRequestError(req, 'error', err, requestId, 'Nieobsłużony błąd')
   res.status(500).json({
     error: 'Wystąpił błąd serwera. Spróbuj ponownie później.',
     ...(requestId ? { requestId } : {}),
