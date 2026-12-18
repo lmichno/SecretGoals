@@ -43,7 +43,10 @@ export function initFaro() {
   })
 }
 
-/** Wysyła błąd złapany np. przez React Error Boundary (nie jest „uncaught”) */
-export function reportError(error: Error) {
-  faroInstance?.api.pushError(error)
+/**
+ * Wysyła błąd złapany np. przez React Error Boundary albo 5xx z API (nie jest „uncaught”).
+ * context trafia do Faro jako pola wyjątku (np. requestId do korelacji z logami backendu).
+ */
+export function reportError(error: Error, context?: Record<string, string>) {
+  faroInstance?.api.pushError(error, context ? { context } : undefined)
 }

@@ -1,9 +1,12 @@
 import { Writable } from 'node:stream'
 import request from 'supertest'
-import { afterAll, describe, expect, it } from 'vitest'
-import { createLogger } from '../src/logger.js'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { createLogger, resolveRequestId } from '../src/logger.js'
 import { app, prisma } from './helpers.js'
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 afterAll(() => prisma.$disconnect())
 
 describe('Obserwowalność i konfiguracja HTTP backendu', () => {
@@ -97,5 +100,49 @@ describe('Obserwowalność i konfiguracja HTTP backendu', () => {
     expect(parsed.res.headers['set-cookie']).toBe('[REDACTED]')
     expect(parsed.req.body.password).toBe('[REDACTED]')
     expect(parsed.user.passwordHash).toBe('[REDACTED]')
+  })
+
+  it('zwraca X-Request-Id w nagłówku: przejmuje poprawny z proxy lub generuje własny', async () => {
+    const generated = await request(app).get('/api/health')
+    expect(generated.headers['x-request-id']).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    )
+
+    const forwarded = await request(app).get('/api/health').set('X-Request-Id', 'caddy-req_42.abc')
+    expect(forwarded.headers['x-request-id']).toBe('caddy-req_42.abc')
+
+    const sanitized = await request(app)
+      .get('/api/health')
+      .set('X-Request-Id', 'bad id with spaces!')
+    expect(sanitized.headers['x-request-id']).not.toBe('bad id with spaces!')
+    expect(sanitized.headers['x-request-id']).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    )
+
+    expect(resolveRequestId(['first-valid-id', 'second'])).toBe('first-valid-id')
+  })
+
+  it('dokłada requestId w JSON wyłącznie dla błędów 5xx, a dla 4xx zachowuje kontrakt ADR-006', async () => {
+    const notFound = await request(app)
+      .get('/api/nieistniejaca-sciezka')
+      .set('X-Request-Id', 'req-404-test')
+    expect(notFound.status).toBe(404)
+    expect(notFound.headers['x-request-id']).toBe('req-404-test')
+    expect(notFound.body).toEqual({ error: 'Nie znaleziono' })
+
+    vi.spyOn(prisma.user, 'findUnique').mockRejectedValue(
+      Object.assign(new Error('pool exhausted'), { code: 'P2024' })
+    )
+    const serverErr = await request(app)
+      .post('/api/auth/login')
+      .set('X-Request-Id', 'req-503-test')
+      .send({ email: 'jan@example.com', password: 'haslo' })
+
+    expect(serverErr.status).toBe(503)
+    expect(serverErr.headers['x-request-id']).toBe('req-503-test')
+    expect(serverErr.body).toEqual({
+      error: 'Usługa jest chwilowo niedostępna. Spróbuj ponownie za chwilę.',
+      requestId: 'req-503-test',
+    })
   })
 })

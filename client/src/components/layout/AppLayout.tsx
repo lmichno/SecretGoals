@@ -2,8 +2,10 @@ import { NavLink, useLocation, useOutlet } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import { enter, exit } from '../../lib/motion'
 import { Avatar, cn } from '../ui'
+import { ErrorBoundary } from '../ErrorBoundary'
 import { useAuth } from '../../hooks/useAuth'
 import { DISABLED_NAV_HINT, NAV_ITEMS } from './navItems'
+import { OfflineBanner } from './OfflineBanner'
 
 /**
  * Wspólny układ zalogowanej części aplikacji (UI_GUIDE, pkt 3.8):
@@ -62,16 +64,19 @@ export function AppLayout() {
       </aside>
 
       <div className="min-w-0 flex-1 pb-[84px] lg:pb-0">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0, transition: enter('base') }}
-            exit={{ opacity: 0, transition: exit('fast') }}
-          >
-            {outlet}
-          </motion.div>
-        </AnimatePresence>
+        <OfflineBanner />
+        <ErrorBoundary variant="section" resetKey={location.pathname}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0, transition: enter('base') }}
+              exit={{ opacity: 0, transition: exit('fast') }}
+            >
+              {outlet}
+            </motion.div>
+          </AnimatePresence>
+        </ErrorBoundary>
       </div>
 
       <nav

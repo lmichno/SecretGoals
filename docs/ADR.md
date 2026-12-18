@@ -43,6 +43,7 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-021 | Narzędzia do testów wydajnościowych (k6) i E2E/UAT (Playwright)   | Zaakceptowana | Tak       | Deweloperski      |
 | ADR-022 | Biblioteka animacji: Motion + canvas-confetti                     | Zaakceptowana | Tak       | Deweloperski      |
 | ADR-023 | Społeczność: feed, „Wspieram” i komentarze (US04)                 | Zaakceptowana | Tak       | Logiczny, Procesu |
+| ADR-024 | Obsługa błędów, Error Recovery i korelacja żądań                  | Zaakceptowana | Tak       | Procesu, Fizyczny |
 
 Wymagania, z których wynikają decyzje (widok „+1”, czyli przypadki użycia), są w
 [`docs/user-stories_and_use-case/user_stories.md`](user-stories_and_use-case/user_stories.md)
@@ -1134,6 +1135,116 @@ Kontrakt dla frontendu: [`docs/api/community.md`](api/community.md).
 - (+) Autor wpisu może posprzątać komentarze pod swoim wpisem bez osobnej moderacji.
 - (−) Feed liczy statystyki celów przy każdym odczycie strony (jedno zbiorcze zapytanie na stronę).
 - (−) Brak zgłaszania treści i moderacji przez zespół; wrócimy do tego, gdy feed urośnie.
+
+---
+
+## ADR-024: Obsługa błędów, Error Recovery i korelacja żądań
+
+**Status:** Zaakceptowana · **Data:** 2026-12-18
+
+### Kontekst
+
+Aplikacja działa produkcyjnie na serwerze w kontenerach Docker za reverse proxy Caddy, z bazą
+PostgreSQL, logowaniem strukturalnym w Pino, metrykami VictoriaMetrics oraz telemetrią frontendu w
+Grafana Faro. Mimo solidnych podstaw (`errorHandler` z ADR-006, transakcje z `FOR UPDATE`, globalny
+`ErrorBoundary` i `apiRequest`) na środowisku serwerowym występowały konkretne luki:
+
+- brak globalnych handlerów `uncaughtException` i `unhandledRejection` oraz twardego limitu czasu w
+  `shutdown()` w `server/src/index.ts`,
+- wpadanie błędów technicznych Prisma/PostgreSQL (niedostępność bazy, timeout puli, deadlock) i
+  `PayloadTooLargeError` w ogólne `500` bez korelacji `requestId`,
+- brak timeoutu zapytania `SELECT 1` w `/api/health` i zwrot `500` zamiast `503`,
+- brak timeoutu na `fetch()`, nieodporne parsowanie uciętego JSON-a i odpowiedzi HTML z proxy (np.
+  `502 Bad Gateway` podczas restartu kontenera), brak automatycznego ponawiania odczytów `GET` oraz
+  brak sygnalizacji trybu offline po stronie klienta,
+- pojedynczy globalny `ErrorBoundary` wymuszający pełne przeładowanie strony i chowający nawigację.
+
+### Decyzja
+
+1. **Proces Node.js i graceful shutdown (`server/src/index.ts`):**
+   - Stosujemy strategię _fail fast_ dla `uncaughtException` i `unhandledRejection`: logujemy
+     szczegóły przez `logger.fatal`, zamykamy serwer HTTP i rozłączamy Prismę, po czym kończymy
+     proces z kodem `1` (kontener restartuje Docker).
+   - `shutdown()` (także dla `SIGTERM` i `SIGINT`) ma twardy timeout **10 s**, po którym wymusza
+     zakończenie procesu, żeby wiszące połączenia nie blokowały deployu.
+2. **Semantyczna klasyfikacja błędów i korelacja żądań (`server/src/logger.ts`,
+   `server/src/middleware/errorHandler.ts`):**
+   - Każde żądanie dostaje `req.id` (`pino-http` przejmuje poprawny nagłówek `X-Request-Id`, jeśli
+     go dostanie, a w przeciwnym razie generuje UUID) i zwraca nagłówek `X-Request-Id` w odpowiedzi.
+     Caddy w `vps-iac` dziś tego nagłówka nie ustawia, więc na produkcji id generuje backend.
+   - Rozszerzamy `errorHandler` (jako siatkę bezpieczeństwa za priorytetowym `HttpError`):
+     niedostępność bazy / timeout puli (`P1001`, `P1002`, `P2024`, kody połączeniowe `pg`,
+     `PrismaClientInitializationError`) → **`503`**, konflikt/deadlock (`P2034`, `40P01`, `40001`)
+     → **`409`** „Konflikt zapisu danych. Spróbuj ponownie.”, naruszenie unikalności (`P2002`,
+     `23505`) → **`409`** „Taki rekord już istnieje.” (ponowienie nie pomoże), brak rekordu (`P2025`) → **`404`**, zbyt duża treść (`entity.too.large`)
+     → **`413`**, pozostałe błędy → **`500`**.
+   - Dla odpowiedzi **`5xx`** rozszerzamy kontrakt z ADR-006 o opcjonalne pole `requestId`
+     (`{ error, requestId }`). Dla błędów `4xx` kontrakt `{ error, fields? }` pozostaje bez zmian.
+3. **Odtwarzanie na backendzie (`server/src/utils/dbRetry.ts`, `healthController.ts`):**
+   - Helper `withDbRetry` owija transakcje zapisu z `FOR UPDATE` (`createGoal`, `addProgress`,
+     `deleteProgress`). Ponawia **wyłącznie** błędy, po których transakcja na pewno nie została
+     zatwierdzona: deadlock `40P01`, serializacja `40001`/`P2034` (baza zrobiła `ROLLBACK`) oraz
+     nieudane nawiązanie połączenia i timeout puli (`P1001`, `P2024`, `ECONNREFUSED` itd.: zapytanie
+     nie wyszło) — maksymalnie 2 ponowienia (3 próby) z opóźnieniem ~100 ms → ~250 ms + jitter i
+     logiem `logger.warn`. Nigdy nie ponawia `HttpError` (4xx), błędów walidacji ani zerwanego w
+     trakcie połączenia (`ECONNRESET`, `57P01`, `08006`, `P1002` itd.): połączenie mogło paść już po
+     `COMMIT`, więc ponowienie `createGoal` utworzyłoby drugi cel. Takie błędy od razu dają `503`.
+   - `GET /api/health` nakłada timeout **3 s** na `SELECT 1` i przy błędzie lub przekroczeniu czasu
+     zwraca **`503 Service Unavailable`**.
+4. **Odporność komunikacji na frontendzie (`client/src/api/client.ts`, `useOnlineStatus.ts`,
+   `OfflineBanner.tsx`):**
+   - `apiRequest` używa `AbortController` z domyślnym timeoutem **15 s**, bezpiecznie parsuje
+     odpowiedzi (uszkodzony JSON nie rzuca surowego `SyntaxError`), a dla odpowiedzi nie-JSON (np.
+     strona HTML `502` z Caddy) zachowuje czytelny komunikat użytkownika zamiast surowego HTML.
+   - `ApiError` przyjmuje opcjonalne pole `requestId`. Przy `5xx` komunikat dostaje dopisek
+     „Kod błędu: abc12345” (8 pierwszych znaków `requestId`; w VictoriaLogs `requestId:abc12345*`),
+     a błąd trafia do Faro z `requestId`, statusem, metodą i ścieżką w `context`.
+   - Automatyczne ponawianie działa **wyłącznie dla `GET`** (max 2 ponowienia, 400 ms → 1000 ms)
+     przy błędach sieci (`status === 0`) oraz `502`, `503`, `504`. Timeoutu nie ponawiamy: przy
+     wiszącym serwerze dałoby to 3 × 15 s spinnera. Metody zapisujące
+     (`POST`, `PATCH`, `DELETE`), błędy `4xx` i żądania przerwane przez `AbortSignal` nie są
+     ponawiane automatycznie.
+   - Hook `useOnlineStatus` i baner `OfflineBanner` w `AppLayout` sygnalizują brak sieci i znikają
+     automatycznie po powrocie połączenia.
+5. **Izolacja awarii UI i brak draftów w `sessionStorage` (`ErrorBoundary.tsx`, `AppLayout.tsx`):**
+   - Globalny `ErrorBoundary` zostaje w `App.tsx`, a w `AppLayout.tsx` owijamy zawartość podstrony
+     wariantem sekcyjnym (`variant="section"`, `resetKey={location.pathname}`): nawigacja pozostaje
+     aktywna, przycisk „Spróbuj ponownie” robi miękki reset stanu, a zmiana zakładki automatycznie
+     czyści błąd. Wyjątki nadal trafiają do Grafana Faro (`reportError`).
+   - Świadomie nie zapisujemy wersji roboczych formularzy (`AddGoalForm`) w `sessionStorage`, bo
+     formularz już zachowuje pola przy błędzie z API.
+
+### Rozważone alternatywy
+
+- **Tylko logowanie `unhandledRejection` bez kończenia procesu:** odrzucone, bo proces po
+  nieobsłużonym wyjątku może działać dalej w niespójnym stanie.
+- **Rozróżnianie wyłącznie `503` vs `500` w `errorHandler`:** odrzucone, bo dokładniejsze kody
+  (`404`, `409`, `413`, `503`) poprawiają obserwowalność w VictoriaMetrics/Grafanie i obsługę po
+  stronie klienta.
+- **Osobne endpointy `/api/health/live` i `/api/health/ready`:** odrzucone na tym etapie (YAGNI;
+  infrastruktura odpytuje `/api/health`).
+- **Brak retry po stronie backendu lub klienta:** odrzucone, bo przejściowe konflikty blokad w
+  PostgreSQL i krótkie restarty kontenera przy deployu można odzyskać niezauważalnie dla
+  użytkownika.
+- **Zapis draftu formularza w `sessionStorage`:** odrzucone jako zbędna złożoność i źródło
+  nieaktualnych szkiców.
+
+### Konsekwencje
+
+- (+) Krótkie restarty kontenera i przejściowe konflikty w bazie odzyskują się automatycznie bez
+  ekranów błędu. Klient nie ponawia zapisów (`POST`/`PATCH`/`DELETE`), a backend ponawia transakcję
+  tylko wtedy, gdy na pewno nie została zatwierdzona, więc ponowienia nie dublują zapisów.
+- (+) Błędy `5xx` widoczne u użytkownika (kod błędu) i w Faro można powiązać z logami Pino przez
+  `X-Request-Id` / `requestId`.
+- (+) Awaria renderowania na jednej podstronie nie odcina użytkownika od nawigacji i pozwala na
+  miękkie odzyskanie stanu bez pełnego przeładowania strony.
+- (−) Strategia _fail fast_ wymaga w konfiguracji Dockera polityki automatycznego restartu kontenera
+  backendu. Spełnione: `roles/app_host/templates/compose.yml.j2` w repo `vps-iac` ma
+  `restart: unless-stopped` dla `backend`, a healthcheck compose odpytuje `/api/health` (dla `503`
+  `wget` też zwraca błąd, więc kontrakt „2xx tylko przy działającej bazie” się nie zmienia).
+- (−) Nieudane żądanie `GET` przy niedostępnym backendzie (szybki błąd sieci albo `502`–`504`)
+  zwróci błąd po ok. 1,4 s opóźnień retry (400 ms + 1000 ms) plus czas trzech prób. Przy wiszącym
+  serwerze błąd pojawi się po timeoucie 15 s, bez ponawiania.
 
 ---
 
