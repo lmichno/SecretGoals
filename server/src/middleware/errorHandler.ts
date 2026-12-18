@@ -3,6 +3,7 @@ import { logger } from '../logger.js'
 import {
   DB_CONFLICT_CODES,
   DB_NOT_FOUND_CODES,
+  DB_UNIQUE_VIOLATION_CODES,
   extractDbErrorCodes,
   isDbUnavailableError,
 } from '../utils/dbRetry.js'
@@ -79,6 +80,12 @@ export function errorHandler(err: unknown, req: Request, res: Response, next: Ne
   }
 
   const dbCodes = extractDbErrorCodes(err)
+
+  if (hasAnyCode(dbCodes, DB_UNIQUE_VIOLATION_CODES)) {
+    logger.warn(requestId ? { err, requestId } : { err }, 'Naruszenie unikalności w bazie danych')
+    res.status(409).json({ error: 'Taki rekord już istnieje.' })
+    return
+  }
 
   if (hasAnyCode(dbCodes, DB_CONFLICT_CODES)) {
     logger.warn(requestId ? { err, requestId } : { err }, 'Konflikt zapisu w bazie danych')

@@ -108,7 +108,7 @@ describe('errorHandler (ADR-006, ADR-024)', () => {
     expect(log).toHaveBeenCalledWith({ err: initError }, 'Baza danych chwilowo niedostępna')
   })
 
-  it.each(['P2034', 'P2002', '40P01', '40001'])(
+  it.each(['P2034', '40P01', '40001'])(
     'konflikt zapisu / deadlock (%s) daje 409 bez requestId i loguje warn',
     (code) => {
       const log = vi.spyOn(logger, 'warn').mockImplementation(() => {})
@@ -123,6 +123,23 @@ describe('errorHandler (ADR-006, ADR-024)', () => {
       expect(log).toHaveBeenCalledWith(
         { err: conflictError, requestId: 'req-409' },
         'Konflikt zapisu w bazie danych'
+      )
+    }
+  )
+
+  it.each(['P2002', '23505'])(
+    'naruszenie unikalności (%s) daje 409 z komunikatem, że rekord już istnieje',
+    (code) => {
+      const log = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+      const uniqueError = Object.assign(new Error('unique'), { code })
+
+      const { res } = handle(uniqueError, fakeResponse(), 'req-409')
+
+      expect(res.status).toHaveBeenCalledWith(409)
+      expect(res.json).toHaveBeenCalledWith({ error: 'Taki rekord już istnieje.' })
+      expect(log).toHaveBeenCalledWith(
+        { err: uniqueError, requestId: 'req-409' },
+        'Naruszenie unikalności w bazie danych'
       )
     }
   )

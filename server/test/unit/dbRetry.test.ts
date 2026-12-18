@@ -23,7 +23,9 @@ describe('extractDbErrorCodes i isTransientDbError', () => {
     expect(isTransientDbError(Object.assign(new Error('unreachable'), { code: 'P1001' }))).toBe(
       true
     )
-    expect(isTransientDbError(Object.assign(new Error('timeout'), { code: 'P1002' }))).toBe(true)
+    expect(isTransientDbError(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }))).toBe(
+      true
+    )
     expect(
       isTransientDbError(new Prisma.PrismaClientInitializationError('cannot connect', '7.10.1'))
     ).toBe(true)
@@ -41,6 +43,17 @@ describe('extractDbErrorCodes i isTransientDbError', () => {
     expect(isTransientDbError(Object.assign(new Error('missing'), { code: 'P2025' }))).toBe(false)
     expect(isTransientDbError(new Error('plain error'))).toBe(false)
   })
+
+  it.each(['ECONNRESET', 'EPIPE', 'ETIMEDOUT', '57P01', '08006', 'P1002'])(
+    'nie ponawia zerwanego połączenia (%s), bo COMMIT mógł już przejść',
+    (code) => {
+      expect(isTransientDbError(Object.assign(new Error('lost'), { code }))).toBe(false)
+      // Kod „bezpieczny” z wierzchu nie wygrywa z zerwanym połączeniem w przyczynie
+      expect(
+        isTransientDbError({ code: 'P1001', cause: Object.assign(new Error('lost'), { code }) })
+      ).toBe(false)
+    }
+  )
 
   it('bezpiecznie przechodzi cykliczne referencje i AggregateError', () => {
     const inner = Object.assign(new Error('refused'), { code: 'ECONNREFUSED' })
@@ -114,6 +127,19 @@ describe('withDbRetry', () => {
     expect(op).toHaveBeenCalledTimes(3)
     expect(sleep).toHaveBeenCalledTimes(2)
     expect(warn).toHaveBeenCalledTimes(2)
+  })
+
+  it('nie ponawia transakcji po zerwanym połączeniu (ECONNRESET), żeby nie zdublować zapisu', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const sleep = vi.fn().mockResolvedValue(undefined)
+    const reset = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
+    const op = vi.fn<() => Promise<never>>().mockRejectedValue(reset)
+
+    await expect(withDbRetry(op, { sleep })).rejects.toBe(reset)
+
+    expect(op).toHaveBeenCalledTimes(1)
+    expect(sleep).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it('nigdy nie ponawia HttpError (4xx) ani zwykłych błędów', async () => {

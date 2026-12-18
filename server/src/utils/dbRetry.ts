@@ -29,11 +29,35 @@ export const DB_UNAVAILABLE_CODES = new Set([
   'EPIPE',
 ])
 
+/**
+ * Podzbiór DB_UNAVAILABLE_CODES, przy którym zapytanie na pewno nie dotarło do bazy
+ * (błąd nawiązania połączenia albo timeout puli), więc ponowienie nie zdubluje zapisu.
+ * Zerwanie połączenia w trakcie (ECONNRESET, 57P01, 08006 itd.) mogło nastąpić już po COMMIT,
+ * dlatego takie błędy od razu kończą się 503 bez ponawiania.
+ */
+export const DB_RETRY_SAFE_UNAVAILABLE_CODES = new Set([
+  'P1001',
+  'P2024',
+  '08001',
+  '08004',
+  '57P03',
+  '53300',
+  'ECONNREFUSED',
+  'EHOSTUNREACH',
+  'ENOTFOUND',
+])
+
 /** Przejściowe konflikty transakcji PostgreSQL/Prisma bezpieczne do ponowienia po ROLLBACK */
 export const DB_TRANSIENT_CONFLICT_CODES = new Set(['P2034', '40P01', '40001'])
 
+/** Naruszenie unikalności: 409, ale ponowienie nie pomoże */
+export const DB_UNIQUE_VIOLATION_CODES = new Set(['P2002', '23505'])
+
 /** Kody konfliktów zapisu mapowane w errorHandler na 409 Conflict */
-export const DB_CONFLICT_CODES = new Set([...DB_TRANSIENT_CONFLICT_CODES, 'P2002', '23505'])
+export const DB_CONFLICT_CODES = new Set([
+  ...DB_TRANSIENT_CONFLICT_CODES,
+  ...DB_UNIQUE_VIOLATION_CODES,
+])
 
 /** Kod Prisma oznaczający brak wymaganego rekordu (404 Not Found) */
 export const DB_NOT_FOUND_CODES = new Set(['P2025'])
@@ -79,14 +103,23 @@ export function isDbUnavailableError(err: unknown): boolean {
   return false
 }
 
+/**
+ * Czy transakcję można bezpiecznie ponowić: konflikt rozwiązany przez ROLLBACK albo błąd,
+ * przy którym nic nie zostało wysłane do bazy. Zerwane połączenie (mogło być po COMMIT) → false.
+ */
 export function isTransientDbError(err: unknown): boolean {
   if (err instanceof HttpError) return false
-  if (isDbUnavailableError(err)) return true
   const codes = extractDbErrorCodes(err)
+  let connectPhaseOnly = err instanceof Prisma.PrismaClientInitializationError
   for (const code of codes) {
     if (DB_TRANSIENT_CONFLICT_CODES.has(code)) return true
+    if (DB_RETRY_SAFE_UNAVAILABLE_CODES.has(code)) connectPhaseOnly = true
   }
-  return false
+  if (!connectPhaseOnly) return false
+  for (const code of codes) {
+    if (DB_UNAVAILABLE_CODES.has(code) && !DB_RETRY_SAFE_UNAVAILABLE_CODES.has(code)) return false
+  }
+  return true
 }
 
 export interface DbRetryOptions {
@@ -110,7 +143,8 @@ function defaultSleep(ms: number): Promise<void> {
 
 /**
  * Ponawia transakcję zapisu w PostgreSQL przy przejściowych błędach (deadlock, błąd serializacji,
- * chwilowy brak połączenia/timeout puli). Nigdy nie ponawia HttpError (4xx) ani błędów walidacji.
+ * nieudane nawiązanie połączenia/timeout puli). Nigdy nie ponawia HttpError (4xx), błędów walidacji
+ * ani zerwanego w trakcie połączenia (patrz isTransientDbError).
  */
 export async function withDbRetry<T>(
   operationFn: () => Promise<T>,
