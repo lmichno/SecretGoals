@@ -1,3 +1,5 @@
+import { reportError } from '../faro'
+
 const DEFAULT_TIMEOUT_MS = 15_000
 const GET_RETRY_DELAYS_MS = [400, 1000] as const
 const RETRYABLE_STATUSES = new Set([502, 503, 504])
@@ -23,6 +25,18 @@ export class ApiError extends Error {
     super(message)
     this.name = 'ApiError'
   }
+}
+
+/** Timeout żądania. Nie ponawiamy go: wiszący serwer dałby 3 × 15 s spinnera. */
+class ApiTimeoutError extends ApiError {
+  constructor() {
+    super(0, TIMEOUT_ERROR_MESSAGE)
+  }
+}
+
+/** Krótki kod błędu do pokazania użytkownikowi; w logach szukaj prefiksem, np. requestId:abc12345* */
+export function shortRequestId(requestId: string): string {
+  return requestId.slice(0, 8)
 }
 
 interface ApiErrorPayload {
@@ -116,7 +130,7 @@ async function executeAttempt<T>(
       })
     } catch (err) {
       if (timedOut) {
-        throw new ApiError(0, TIMEOUT_ERROR_MESSAGE)
+        throw new ApiTimeoutError()
       }
       if (callerSignal?.aborted) {
         throw err
@@ -138,7 +152,7 @@ async function executeAttempt<T>(
       data = isJson ? await response.json() : await response.text()
     } catch (err) {
       if (timedOut) {
-        throw new ApiError(0, TIMEOUT_ERROR_MESSAGE)
+        throw new ApiTimeoutError()
       }
       if (callerSignal?.aborted) {
         throw err
@@ -171,6 +185,10 @@ async function executeAttempt<T>(
       if (!requestId && response.status >= 500) {
         const headerId = response.headers.get('x-request-id')
         if (headerId) requestId = headerId
+      }
+
+      if (requestId && response.status >= 500) {
+        message = `${message} Kod błędu: ${shortRequestId(requestId)}`
       }
 
       throw new ApiError(response.status, message, fields, requestId)
@@ -208,9 +226,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       }
 
       const isRetryable =
-        err instanceof ApiError && (err.status === 0 || RETRYABLE_STATUSES.has(err.status))
+        err instanceof ApiError &&
+        !(err instanceof ApiTimeoutError) &&
+        (err.status === 0 || RETRYABLE_STATUSES.has(err.status))
 
       if (!canRetry || !isRetryable || attempt >= GET_RETRY_DELAYS_MS.length) {
+        if (err instanceof ApiError && err.status >= 500) {
+          reportError(err, {
+            status: String(err.status),
+            method,
+            path,
+            ...(err.requestId ? { requestId: err.requestId } : {}),
+          })
+        }
         throw err
       }
 
