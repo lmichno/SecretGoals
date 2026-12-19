@@ -61,3 +61,22 @@ export function apiGetMe(): Promise<AuthUser> {
     method: 'GET',
   })
 }
+
+export interface AuthProviders {
+  google: boolean
+}
+
+/**
+ * GET /api/auth/providers: które zewnętrzne metody logowania są włączone na serwerze (ADR-016).
+ */
+export function apiGetAuthProviders(): Promise<AuthProviders> {
+  return apiRequest<AuthProviders>('/api/auth/providers', { method: 'GET' })
+}
+
+/**
+ * Adres startu logowania przez Google. To pełne przejście strony (nie fetch), bo Google
+ * musi pokazać własny ekran wyboru konta. Alias z formularza rejestracji trafia na nowe konto.
+ */
+export function googleAuthUrl(alias?: string | null): string {
+  return alias ? `/api/auth/google?alias=${encodeURIComponent(alias)}` : '/api/auth/google'
+}
