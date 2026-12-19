@@ -8,6 +8,7 @@ import { AppLayout } from './components/layout/AppLayout'
 import { AuthProvider } from './context/AuthProvider'
 import { useAuth } from './hooks/useAuth'
 import { AuthPage } from './pages/AuthPage'
+import { CommunityPage } from './pages/CommunityPage'
 import { GoalsPage } from './pages/GoalsPage'
 import { ProfilePage } from './pages/ProfilePage'
 
@@ -63,6 +64,7 @@ function AppContent() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/cele" element={<GoalsPage />} />
+          <Route path="/spolecznosc" element={<CommunityPage />} />
           <Route path="/profil" element={<ProfilePage />} />
         </Route>
         <Route path="*" element={<Navigate to="/cele" replace />} />

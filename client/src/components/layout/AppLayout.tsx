@@ -1,25 +1,55 @@
-import { NavLink, useLocation, useOutlet } from 'react-router'
+import { NavLink, useLocation, useOutlet, useSearchParams } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import { enter, exit } from '../../lib/motion'
 import { Avatar, cn } from '../ui'
 import { ErrorBoundary } from '../ErrorBoundary'
 import { useAuth } from '../../hooks/useAuth'
+import { FEED_FILTER_TABS, parseFeedFilterParam } from '../../utils/communityFormat'
+import type { FeedFilter } from '../../api/community'
 import { DISABLED_NAV_HINT, NAV_ITEMS } from './navItems'
 import { OfflineBanner } from './OfflineBanner'
 
 /**
  * Wspólny układ zalogowanej części aplikacji (UI_GUIDE, pkt 3.8):
- * desktop (od lg) pasek boczny 240 px, mobile dolna nawigacja 84 px przyklejona do dołu.
+ * desktop (od lg) pasek boczny 240 px, mobile dolna nawigacja 84 px.
+ * Na trasie /spolecznosc używamy h-dvh + flex-col (mobile) / flex-row (desktop),
+ * żeby pełnoekranowy feed scroll-snap zajmował dokładnie dostępną przestrzeń (flex-1 min-h-0).
  */
 export function AppLayout() {
   const { user } = useAuth()
   const location = useLocation()
   const outlet = useOutlet()
+  const [searchParams, setSearchParams] = useSearchParams()
   if (!user) return null
 
+  const isCommunity = location.pathname === '/spolecznosc'
+  const activeFilter = parseFeedFilterParam(searchParams.get('filter'))
+
+  const handleSelectFilter = (next: FeedFilter) => {
+    setSearchParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev)
+        if (next === 'all') {
+          updated.delete('filter')
+        } else {
+          updated.set('filter', next)
+        }
+        return updated
+      },
+      { replace: true }
+    )
+  }
+
   return (
-    <div className="min-h-screen overflow-x-clip bg-bg text-text lg:flex">
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:gap-7 lg:border-r lg:border-border lg:bg-chrome lg:px-5 lg:py-7">
+    <div
+      className={cn(
+        'bg-bg text-text',
+        isCommunity
+          ? 'flex h-dvh flex-col overflow-hidden lg:flex-row'
+          : 'min-h-screen overflow-x-clip lg:flex'
+      )}
+    >
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col lg:gap-7 lg:border-r lg:border-border lg:bg-chrome lg:px-5 lg:py-7">
         <span className="font-display text-title font-extrabold tracking-[-0.01em]">
           Secret Goals
         </span>
@@ -54,6 +84,37 @@ export function AppLayout() {
             )
           )}
         </nav>
+
+        {isCommunity && (
+          <div className="flex flex-col gap-1.5">
+            <span className="px-3 text-caption font-semibold uppercase tracking-[0.06em] text-muted">
+              Feed
+            </span>
+            <div role="tablist" aria-label="Filtr feedu" className="flex flex-col gap-1">
+              {FEED_FILTER_TABS.map((tab) => {
+                const selected = tab.id === activeFilter
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => handleSelectFilter(tab.id)}
+                    className={cn(
+                      'flex h-10 cursor-pointer items-center rounded-chip px-3 text-left text-ui',
+                      selected
+                        ? 'bg-accent-subtle font-semibold text-accent'
+                        : 'bg-transparent font-medium text-text-secondary hover:text-text'
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="mt-auto flex items-center gap-2.5 rounded-control bg-surface p-3">
           <Avatar alias={user.alias} className="size-9 rounded-chip" />
           <div className="flex min-w-0 flex-col">
@@ -63,7 +124,12 @@ export function AppLayout() {
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 pb-[84px] lg:pb-0">
+      <div
+        className={cn(
+          'min-w-0 flex-1',
+          isCommunity ? 'flex min-h-0 flex-col overflow-hidden' : 'pb-[84px] lg:pb-0'
+        )}
+      >
         <OfflineBanner />
         <ErrorBoundary variant="section" resetKey={location.pathname}>
           <AnimatePresence mode="wait" initial={false}>
@@ -72,6 +138,7 @@ export function AppLayout() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0, transition: enter('base') }}
               exit={{ opacity: 0, transition: exit('fast') }}
+              className={isCommunity ? 'flex min-h-0 flex-1 flex-col' : undefined}
             >
               {outlet}
             </motion.div>
@@ -81,7 +148,10 @@ export function AppLayout() {
 
       <nav
         aria-label="Główna nawigacja"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-[84px] max-w-full items-start justify-around border-t border-border bg-chrome pt-2 lg:hidden"
+        className={cn(
+          'z-40 flex h-[84px] max-w-full items-start justify-around border-t border-border bg-chrome pt-2 lg:hidden',
+          isCommunity ? 'shrink-0' : 'fixed inset-x-0 bottom-0'
+        )}
       >
         {NAV_ITEMS.map(({ to, label, icon: Icon, disabled }) =>
           disabled ? (

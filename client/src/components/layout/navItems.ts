@@ -11,7 +11,7 @@ export interface NavItem {
 /** Główna nawigacja: pasek boczny (desktop) i dolna nawigacja (mobile). */
 export const NAV_ITEMS: NavItem[] = [
   { to: '/cele', label: 'Cele', icon: Target },
-  { to: '/spolecznosc', label: 'Społeczność', icon: Users, disabled: true },
+  { to: '/spolecznosc', label: 'Społeczność', icon: Users },
   { to: '/profil', label: 'Profil', icon: User },
 ]
 
