@@ -6,14 +6,17 @@ import { Button, cn } from '../ui'
 
 interface CommunityToastProps {
   toast: CommunityToastState | null
+  /** Na mobile przy otwartym arkuszu komentarzy toast ląduje u góry (S-kom-wyslano), żeby nie zasłaniać wpisów. */
+  preferTop?: boolean
   onDismiss: () => void
 }
 
 /**
  * Toast potwierdzeń i błędów w Społeczności (S-kom-wyslano, Flow 5).
- * Na mobile ponad dolną nawigacją, na desktopie w prawym dolnym rogu.
+ * Na mobile u góry przy otwartych komentarzach (inaczej nad dolną nawigacją),
+ * na desktopie w wolnej strefie głównej kolumny, z dala od prawego panelu komentarzy.
  */
-export function CommunityToast({ toast, onDismiss }: CommunityToastProps) {
+export function CommunityToast({ toast, preferTop = false, onDismiss }: CommunityToastProps) {
   const isError = toast?.type === 'error'
 
   return (
@@ -23,11 +26,12 @@ export function CommunityToast({ toast, onDismiss }: CommunityToastProps) {
           key={toast.id}
           role={isError ? 'alert' : 'status'}
           aria-live={isError ? 'assertive' : 'polite'}
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: preferTop ? -12 : 16 }}
           animate={{ opacity: 1, y: 0, transition: enter('base') }}
-          exit={{ opacity: 0, y: 8, transition: exit('fast') }}
+          exit={{ opacity: 0, y: preferTop ? -8 : 8, transition: exit('fast') }}
           className={cn(
-            'fixed inset-x-4 bottom-[100px] z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-tile border px-3.5 py-2.5 lg:right-8 lg:bottom-8 lg:left-auto lg:w-full lg:max-w-md',
+            'fixed inset-x-4 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-tile border px-3.5 py-2.5 lg:top-6 lg:right-auto lg:bottom-auto lg:left-[264px] lg:w-full lg:max-w-sm',
+            preferTop ? 'top-6' : 'bottom-[100px]',
             isError
               ? 'border-danger-border bg-danger-soft text-danger'
               : 'border-accent/40 bg-accent-subtle text-text'

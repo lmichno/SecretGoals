@@ -352,7 +352,11 @@ export function CommunityPage() {
         onRetryLoad={comments.retryLoad}
       />
 
-      <CommunityToast toast={toast} onDismiss={dismissToast} />
+      <CommunityToast
+        toast={toast}
+        preferTop={!isDesktop && mobileCommentsOpen}
+        onDismiss={dismissToast}
+      />
     </div>
   )
 }
