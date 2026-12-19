@@ -69,9 +69,9 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REDIRECT_URI: ${{ secrets.GOOGLE_REDIRECT_URI }}
           IMAGE_TAG: ${{ github.sha }}
           TARGET: main
-          GOOGLE_REDIRECT_URI: https://main.io.pamelo.pl/api/auth/google/callback
         run: |
           set -euo pipefail
           install -m 700 -d ~/.ssh
@@ -80,8 +80,8 @@ jobs:
           umask 077
           printf 'IMAGE_TAG=%s\nJWT_SECRET=%s\nPOSTGRES_PASSWORD=%s\nNODE_ENV=production\n' \
             "$IMAGE_TAG" "$JWT_SECRET" "$POSTGRES_PASSWORD" > app.env
-          # Google OAuth is optional (ADR-016): without both secrets the backend runs without it.
-          if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
+          # Google OAuth is optional (ADR-016): without all three secrets the backend runs without it.
+          if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ] && [ -n "$GOOGLE_REDIRECT_URI" ]; then
             printf 'GOOGLE_CLIENT_ID=%s\nGOOGLE_CLIENT_SECRET=%s\nGOOGLE_REDIRECT_URI=%s\n' \
               "$GOOGLE_CLIENT_ID" "$GOOGLE_CLIENT_SECRET" "$GOOGLE_REDIRECT_URI" >> app.env
           fi
@@ -116,9 +116,9 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REDIRECT_URI: ${{ secrets.GOOGLE_REDIRECT_URI }}
           IMAGE_TAG: ${{ github.sha }}
           TARGET: prod
-          GOOGLE_REDIRECT_URI: https://io.pamelo.pl/api/auth/google/callback
         run: |
           set -euo pipefail
           install -m 700 -d ~/.ssh
@@ -127,8 +127,8 @@ jobs:
           umask 077
           printf 'IMAGE_TAG=%s\nJWT_SECRET=%s\nPOSTGRES_PASSWORD=%s\nNODE_ENV=production\n' \
             "$IMAGE_TAG" "$JWT_SECRET" "$POSTGRES_PASSWORD" > app.env
-          # Google OAuth is optional (ADR-016): without both secrets the backend runs without it.
-          if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
+          # Google OAuth is optional (ADR-016): without all three secrets the backend runs without it.
+          if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ] && [ -n "$GOOGLE_REDIRECT_URI" ]; then
             printf 'GOOGLE_CLIENT_ID=%s\nGOOGLE_CLIENT_SECRET=%s\nGOOGLE_REDIRECT_URI=%s\n' \
               "$GOOGLE_CLIENT_ID" "$GOOGLE_CLIENT_SECRET" "$GOOGLE_REDIRECT_URI" >> app.env
           fi
