@@ -40,7 +40,8 @@ async function main() {
   }
 
   await seedProgressGoals(demo.id)
-  await seedCommunity(demo.id, team.id)
+  await seedCommunity(demo.id)
+  await seedGuides(team.id)
 
   console.info(`Seed gotowy. Konto demo: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`)
 }
@@ -149,7 +150,7 @@ async function seedProgressGoals(userId: string) {
  * feed i filtr „Podobne cele” nie były puste, komentarze i wsparcie w obie strony, poradnik
  * zespołu. Tworzone tylko raz (po aliasie drugiego konta).
  */
-async function seedCommunity(demoId: string, teamId: string) {
+async function seedCommunity(demoId: string) {
   const exists = await prisma.user.count({ where: { alias: 'WytrwalyBobr7' } })
   if (exists > 0) return
 
@@ -230,16 +231,64 @@ async function seedCommunity(demoId: string, teamId: string) {
     })
     await prisma.support.create({ data: { postId: demoMilestone.id, userId: bobr.id } })
   }
+}
 
-  await prisma.post.create({
-    data: {
-      type: 'guide',
-      authorId: teamId,
+/**
+ * Poradniki zespołu (ADR-011, US04): dodawane idempotentnie po treści,
+ * żeby można było wielokrotnie uruchamiać seed także na istniejącej bazie.
+ */
+async function seedGuides(teamId: string) {
+  const today = todayInAppZone()
+  const day = (n: number) => dayToDate(addDays(today, n))
+
+  const guides: Array<{ content: string; createdAt: Date }> = [
+    {
       content:
         'Głód nikotynowy mija zwykle po kilku minutach. Pomaga szklanka zimnej wody i krótki spacer.',
       createdAt: day(-1),
     },
-  })
+    {
+      content: [
+        'Zasada 48 godzin przy impulsywnych zakupach',
+        '1. Dodaj rzecz do koszyka i zamknij kartę na dwa dni.',
+        '2. Po 48 godzinach zapytaj siebie, czy nadal tego chcesz.',
+        '3. Kwotę, której nie wydałeś, od razu przelej na ratę albo oszczędności.',
+      ].join('\n'),
+      createdAt: day(-2),
+    },
+    {
+      content: [
+        'Co robić, gdy przychodzi fala głodu',
+        '1. Wstań i zmień miejsce, choćby na minutę.',
+        '2. Powiedz sobie: „mogę, ale za 10 minut”.',
+        '3. Zapisz krótki meldunek — nawet jedno zdanie pomaga przeczekać kryzys.',
+      ].join('\n'),
+      createdAt: day(-3),
+    },
+    {
+      content: [
+        'Potknięcie to nie powrót do zera',
+        'Jednego gorszego dnia nie traktuj jako końca celu. Zapisz potknięcie bez obwiniania się, sprawdź co je wywołało i następnego dnia wróć do małego kroku.',
+      ].join('\n'),
+      createdAt: day(-4),
+    },
+  ]
+
+  for (const guide of guides) {
+    const exists = await prisma.post.count({
+      where: { authorId: teamId, type: 'guide', content: guide.content },
+    })
+    if (exists === 0) {
+      await prisma.post.create({
+        data: {
+          type: 'guide',
+          authorId: teamId,
+          content: guide.content,
+          createdAt: guide.createdAt,
+        },
+      })
+    }
+  }
 }
 
 main()

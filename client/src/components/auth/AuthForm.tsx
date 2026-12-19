@@ -1,15 +1,50 @@
 import { useState, useCallback, useEffect, useRef, type FormEvent } from 'react'
 import { Eye, EyeOff, Lock, RotateCcw } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { Avatar, Button, InfoNote, SegmentedControl, TextField } from '../ui'
 import { useAuth } from '../../hooks/useAuth'
-import { apiSuggestAlias, type AuthUser } from '../../api/auth'
+import { apiGetAuthProviders, apiSuggestAlias, googleAuthUrl, type AuthUser } from '../../api/auth'
 import { ApiError } from '../../api/client'
+import { enter, exit } from '../../lib/motion'
+import { GoogleAuthButton } from './GoogleAuthButton'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PASSWORD_MIN_LENGTH = 8
 const PASSWORD_DIGIT_REGEX = /\d/
 
 type AuthMode = 'login' | 'register'
+
+const GOOGLE_UNAVAILABLE_MESSAGE =
+  'Logowanie przez Google jest chwilowo niedostępne. Użyj e-maila i hasła.'
+const GOOGLE_FAILED_MESSAGE = 'Nie udało się zalogować przez Google. Spróbuj ponownie.'
+
+/**
+ * Po powrocie z /api/auth/google serwer dopisuje ?google=blad|niedostepne (ADR-016).
+ * Czytamy to raz i od razu czyścimy adres, żeby komunikat nie wracał po odświeżeniu.
+ */
+function readGoogleRedirectResult(): { formError: string | null; notice: string | null } {
+  if (typeof window === 'undefined') return { formError: null, notice: null }
+  const params = new URLSearchParams(window.location.search)
+  const result = params.get('google')
+  if (!result) return { formError: null, notice: null }
+  params.delete('google')
+  const query = params.toString()
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+  )
+  return result === 'niedostepne'
+    ? { formError: null, notice: GOOGLE_UNAVAILABLE_MESSAGE }
+    : { formError: GOOGLE_FAILED_MESSAGE, notice: null }
+}
+
+/** Wysuwanie i zwijanie pól, które są tylko w rejestracji. */
+const collapse = {
+  initial: { opacity: 0, height: 0 },
+  animate: { opacity: 1, height: 'auto', transition: enter('base') },
+  exit: { opacity: 0, height: 0, transition: exit('base') },
+}
 
 interface FieldErrors {
   email?: string
@@ -45,9 +80,28 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
   const [aliasLoading, setAliasLoading] = useState(defaultMode === 'register')
   const fetchedAliasRound = useRef(-1)
 
+  const [googleRedirect] = useState(readGoogleRedirectResult)
   const [submitting, setSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(googleRedirect.formError)
   const [errors, setErrors] = useState<FieldErrors>({})
+  // null = jeszcze nie wiemy; przycisk Google i tak jest widoczny
+  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null)
+  const [googleNotice, setGoogleNotice] = useState<string | null>(googleRedirect.notice)
+
+  useEffect(() => {
+    let cancelled = false
+    apiGetAuthProviders()
+      .then((providers) => {
+        if (!cancelled) setGoogleEnabled(providers.google)
+      })
+      .catch(() => {
+        // Brak odpowiedzi traktujemy jak wyłączone Google; to nie jest błąd formularza
+        if (!cancelled) setGoogleEnabled(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const handleModeChange = useCallback(
     (newMode: AuthMode) => {
@@ -58,6 +112,7 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
       }
       setFormError(null)
       setErrors({})
+      setGoogleNotice(null)
       setPassword('')
       setConfirmPassword('')
       setAcceptTerms(false)
@@ -106,6 +161,23 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
   }, [])
 
   const handleRerollAlias = useCallback(() => rerollAlias(), [rerollAlias])
+
+  const handleGoogle = () => {
+    setFormError(null)
+    if (googleEnabled === false) {
+      setGoogleNotice(GOOGLE_UNAVAILABLE_MESSAGE)
+      return
+    }
+    if (mode === 'register' && !acceptTerms) {
+      setErrors((prev) => ({
+        ...prev,
+        terms: 'Musisz zaakceptować regulamin i politykę prywatności',
+      }))
+      return
+    }
+    // Pełne przejście do Google; alias z formularza trafia na nowe konto
+    window.location.assign(googleAuthUrl(mode === 'register' ? alias : null))
+  }
 
   const validate = (): boolean => {
     const newErrors: FieldErrors = {}
@@ -194,27 +266,39 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
           ]}
         />
 
-        {formError && (
-          <div
-            role="alert"
-            className="rounded-control border border-danger-border bg-surface p-3 text-small text-danger"
-          >
-            {formError}
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {formError && (
+            <motion.div
+              key="form-error"
+              role="alert"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0, x: [0, -6, 6, -3, 3, 0], transition: enter('slow') }}
+              exit={{ opacity: 0, y: -6, transition: exit('fast') }}
+              className="rounded-control border border-danger-border bg-surface p-3 text-small text-danger"
+            >
+              {formError}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5">
-          {sessionExpired && mode === 'login' && (
-            <output className="flex items-start gap-2.5 rounded-control bg-support-soft px-3.5 py-3">
-              <Lock size={20} className="mt-px shrink-0 text-support" aria-hidden="true" />
-              <div className="flex flex-col gap-0.5 text-support-text">
-                <span className="text-ui font-semibold">Sesja wygasła</span>
-                <span className="text-small leading-[1.45] opacity-90">
-                  Zaloguj się ponownie, a wrócisz do swoich celów.
-                </span>
-              </div>
-            </output>
-          )}
+          <AnimatePresence initial={false}>
+            {sessionExpired && mode === 'login' && (
+              <motion.output
+                key="session-expired"
+                {...collapse}
+                className="flex items-start gap-2.5 overflow-hidden rounded-control bg-support-soft px-3.5 py-3"
+              >
+                <Lock size={20} className="mt-px shrink-0 text-support" aria-hidden="true" />
+                <div className="flex flex-col gap-0.5 text-support-text">
+                  <span className="text-ui font-semibold">Sesja wygasła</span>
+                  <span className="text-small leading-[1.45] opacity-90">
+                    Zaloguj się ponownie, a wrócisz do swoich celów.
+                  </span>
+                </div>
+              </motion.output>
+            )}
+          </AnimatePresence>
           <TextField
             label="E-mail"
             type="email"
@@ -270,97 +354,124 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
             disabled={submitting}
           />
 
-          {mode === 'register' && (
-            <>
-              <TextField
-                label="Powtórz hasło"
-                type={showPassword ? 'text' : 'password'}
-                id="auth-password-repeat"
-                autoComplete="new-password"
-                placeholder="Wpisz hasło jeszcze raz"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value)
-                  if (errors.confirmPassword) {
-                    setErrors((prev) => ({ ...prev, confirmPassword: undefined }))
-                  }
-                }}
-                error={errors.confirmPassword}
-                disabled={submitting}
-              />
+          <AnimatePresence initial={false}>
+            {mode === 'register' && (
+              <motion.div key="register-fields" {...collapse} className="-m-1 overflow-hidden p-1">
+                <div className="flex flex-col gap-3.5">
+                  <TextField
+                    label="Powtórz hasło"
+                    type={showPassword ? 'text' : 'password'}
+                    id="auth-password-repeat"
+                    autoComplete="new-password"
+                    placeholder="Wpisz hasło jeszcze raz"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value)
+                      if (errors.confirmPassword) {
+                        setErrors((prev) => ({ ...prev, confirmPassword: undefined }))
+                      }
+                    }}
+                    error={errors.confirmPassword}
+                    disabled={submitting}
+                  />
 
-              <div className="flex flex-col gap-2.5 rounded-panel border border-border bg-surface p-3.5 px-4">
-                <span className="text-caption font-semibold uppercase tracking-[0.06em] text-accent-light">
-                  Twój anonimowy alias
-                </span>
-                <div className="flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5" aria-live="polite">
-                    {alias ? (
-                      <>
-                        <Avatar alias={alias} tone="accent" size="md" />
-                        <span
-                          className="text-label-lg font-bold text-text"
-                          data-testid="register-alias"
-                        >
-                          {alias}
-                        </span>
-                      </>
+                  <div className="flex flex-col gap-2.5 rounded-panel border border-border bg-surface p-3.5 px-4">
+                    <span className="text-caption font-semibold uppercase tracking-[0.06em] text-accent-light">
+                      Twój anonimowy alias
+                    </span>
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5" aria-live="polite">
+                        {alias ? (
+                          <AnimatePresence mode="wait" initial={false}>
+                            <motion.span
+                              key={alias}
+                              initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                              animate={{ opacity: 1, y: 0, scale: 1, transition: enter('base') }}
+                              exit={{ opacity: 0, y: -8, transition: exit('fast') }}
+                              className="flex items-center gap-2.5"
+                            >
+                              <Avatar alias={alias} tone="accent" size="md" />
+                              <span
+                                className="text-label-lg font-bold text-text"
+                                data-testid="register-alias"
+                              >
+                                {alias}
+                              </span>
+                            </motion.span>
+                          </AnimatePresence>
+                        ) : (
+                          <span className="text-ui text-muted">
+                            {aliasLoading ? 'Losuję alias...' : 'Alias wylosujemy przy rejestracji'}
+                          </span>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        icon={<RotateCcw size={14} className="text-accent" />}
+                        onClick={handleRerollAlias}
+                        disabled={submitting || aliasLoading}
+                      >
+                        Losuj
+                      </Button>
+                    </div>
+                    {errors.alias ? (
+                      <span role="alert" className="text-caption text-danger">
+                        {errors.alias}
+                      </span>
                     ) : (
-                      <span className="text-ui text-muted">
-                        {aliasLoading ? 'Losuję alias...' : 'Alias wylosujemy przy rejestracji'}
+                      <span className="text-caption leading-[1.45] text-muted">
+                        Pod tym aliasem inni zobaczą Twoje cele i wpisy. Nie podoba Ci się? Wylosuj
+                        inny.
                       </span>
                     )}
                   </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    icon={<RotateCcw size={14} className="text-accent" />}
-                    onClick={handleRerollAlias}
-                    disabled={submitting || aliasLoading}
-                  >
-                    Losuj
-                  </Button>
-                </div>
-                {errors.alias ? (
-                  <span role="alert" className="text-caption text-danger">
-                    {errors.alias}
-                  </span>
-                ) : (
-                  <span className="text-caption leading-[1.45] text-muted">
-                    Pod tym aliasem inni zobaczą Twoje cele i wpisy. Nie podoba Ci się? Wylosuj
-                    inny.
-                  </span>
-                )}
-              </div>
 
-              <div className="flex flex-col gap-1">
-                <label className="flex items-start gap-2.5 text-small leading-[1.45] text-text-secondary cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={acceptTerms}
-                    onChange={(e) => {
-                      setAcceptTerms(e.target.checked)
-                      if (errors.terms) {
-                        setErrors((prev) => ({ ...prev, terms: undefined }))
-                      }
-                    }}
-                    className="size-5 shrink-0 rounded-[4px] accent-accent cursor-pointer"
-                    disabled={submitting}
-                  />
-                  <span>
-                    Akceptuję{' '}
-                    <span className="text-accent-light underline cursor-pointer">regulamin</span> i{' '}
-                    <span className="text-accent-light underline cursor-pointer">
-                      politykę prywatności
-                    </span>
-                    .
-                  </span>
-                </label>
-                {errors.terms && <span className="text-caption text-danger">{errors.terms}</span>}
-              </div>
-            </>
-          )}
+                  <div className="flex flex-col gap-1">
+                    <label className="flex items-start gap-2.5 text-small leading-[1.45] text-text-secondary cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={acceptTerms}
+                        onChange={(e) => {
+                          setAcceptTerms(e.target.checked)
+                          if (errors.terms) {
+                            setErrors((prev) => ({ ...prev, terms: undefined }))
+                          }
+                        }}
+                        className="size-5 shrink-0 rounded-[4px] accent-accent cursor-pointer"
+                        disabled={submitting}
+                      />
+                      <span>
+                        Akceptuję{' '}
+                        <a
+                          href="/regulamin.html"
+                          target="_blank"
+                          rel="noopener"
+                          className="text-accent-light underline"
+                        >
+                          regulamin
+                        </a>{' '}
+                        i{' '}
+                        <a
+                          href="/polityka-prywatnosci.html"
+                          target="_blank"
+                          rel="noopener"
+                          className="text-accent-light underline"
+                        >
+                          politykę prywatności
+                        </a>
+                        .
+                      </span>
+                    </label>
+                    {errors.terms && (
+                      <span className="text-caption text-danger">{errors.terms}</span>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <Button
             type="submit"
@@ -370,9 +481,34 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
             disabled={submitting}
             className="mt-1"
           >
-            {submitting ? 'Proszę czekać...' : mode === 'login' ? 'Zaloguj się' : 'Załóż konto'}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={submitting ? 'submitting' : mode}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0, transition: enter('fast') }}
+                exit={{ opacity: 0, y: -6, transition: exit('fast') }}
+              >
+                {submitting ? 'Proszę czekać...' : mode === 'login' ? 'Zaloguj się' : 'Załóż konto'}
+              </motion.span>
+            </AnimatePresence>
           </Button>
         </form>
+
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-caption font-semibold uppercase tracking-[0.06em] text-muted">
+              lub
+            </span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <GoogleAuthButton
+            label="Kontynuuj z Google"
+            disabled={submitting}
+            notice={googleNotice}
+            onClick={handleGoogle}
+          />
+        </div>
 
         <InfoNote>
           E-mail służy tylko do logowania. Nigdy nie pokazujemy go innym użytkownikom.

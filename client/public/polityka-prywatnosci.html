@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Polityka prywatności · Secret Goals</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0f1115;
+        color: #f3f1ec;
+        font:
+          16px/1.65 Inter,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 48px 24px 80px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 32px;
+      }
+      header img {
+        width: 40px;
+        height: 40px;
+      }
+      header a {
+        color: #f3f1ec;
+        text-decoration: none;
+        font-weight: 800;
+        font-size: 20px;
+      }
+      h1 {
+        font-family: 'Bricolage Grotesque', Inter, sans-serif;
+        font-size: 36px;
+        line-height: 1.1;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 36px 0 8px;
+      }
+      p,
+      li {
+        color: #c9ced8;
+      }
+      ul {
+        padding-left: 22px;
+      }
+      a {
+        color: #5bd69b;
+      }
+      .meta {
+        color: #a3a9b5;
+        font-size: 14px;
+        margin: 0 0 24px;
+      }
+      .box {
+        background: #181b21;
+        border: 1px solid #2c313a;
+        border-radius: 14px;
+        padding: 16px 18px;
+        margin: 24px 0;
+      }
+      footer {
+        margin-top: 48px;
+        padding-top: 20px;
+        border-top: 1px solid #2c313a;
+        font-size: 14px;
+        color: #a3a9b5;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><img src="/favicon.svg" alt="" /><a href="/">Secret Goals</a></header>
+      <h1>Polityka prywatności</h1>
+      <p class="meta">Obowiązuje od 19 grudnia 2026 r.</p>
+      <div class="box">
+        <p style="margin: 0">
+          Secret Goals to anonimowy tracker celów i nawyków, tworzony jako projekt studencki w
+          ramach przedmiotu Inżynieria Oprogramowania. Inni użytkownicy widzą Cię wyłącznie pod
+          losowym aliasem. Twojego adresu e-mail nie pokazujemy nikomu.
+        </p>
+      </div>
+
+      <h2>1. Administrator danych</h2>
+      <p>
+        Administratorami danych są autorzy projektu: Łukasz Michno i Aleksandra Nowak. Kontakt w
+        sprawach danych osobowych: <a href="mailto:admin@pamelo.pl">admin@pamelo.pl</a>.
+      </p>
+
+      <h2>2. Jakie dane zbieramy</h2>
+      <ul>
+        <li>
+          <strong>Dane konta:</strong> adres e-mail i hasło (przechowujemy wyłącznie jego skrót
+          bcrypt, nigdy samo hasło) oraz losowo wygenerowany alias, np. „CichyLis42”.
+        </li>
+        <li>
+          <strong>Logowanie przez Google:</strong> jeśli z niego skorzystasz, otrzymujemy od Google
+          tylko identyfikator konta Google i adres e-mail (zakres <code>openid email</code>). Nie
+          pobieramy imienia, nazwiska ani zdjęcia profilowego.
+        </li>
+        <li>
+          <strong>Treści w aplikacji:</strong> Twoje cele, postępy, notatki, wpisy, komentarze i
+          wsparcia („Wspieram”). Cele oznaczone jako publiczne i związane z nimi wpisy widzą inni
+          użytkownicy pod Twoim aliasem.
+        </li>
+        <li>
+          <strong>Dane techniczne:</strong> logi serwera (czas, adres zapytania, kod odpowiedzi,
+          identyfikator konta) oraz anonimowe dane o błędach i wydajności aplikacji w przeglądarce
+          (Grafana Faro: typ przeglądarki, adres podstrony, komunikat błędu). Nie zapisujemy w
+          logach adresów IP, haseł, ciasteczek ani treści Twoich wpisów.
+        </li>
+      </ul>
+
+      <h2>3. Po co przetwarzamy dane</h2>
+      <ul>
+        <li>
+          założenie konta, logowanie i utrzymanie sesji (wykonanie usługi, art. 6 ust. 1 lit. b
+          RODO),
+        </li>
+        <li>wyświetlanie Twoich celów i funkcje społecznościowe (wykonanie usługi),</li>
+        <li>
+          bezpieczeństwo, diagnozowanie błędów i monitoring działania serwisu (prawnie uzasadniony
+          interes, art. 6 ust. 1 lit. f RODO).
+        </li>
+      </ul>
+      <p>Nie wysyłamy reklam, nie profilujemy i nie sprzedajemy danych.</p>
+
+      <h2>4. Ciasteczka</h2>
+      <ul>
+        <li><code>sg_token</code>: ciasteczko sesji (httpOnly, 7 dni), niezbędne do logowania.</li>
+        <li>
+          <code>sg_oauth_google</code>: tymczasowe ciasteczko (10 minut) używane tylko w trakcie
+          logowania przez Google, chroni przed podszyciem się pod logowanie.
+        </li>
+      </ul>
+      <p>Nie używamy ciasteczek reklamowych ani analitycznych firm trzecich.</p>
+
+      <h2>5. Komu przekazujemy dane</h2>
+      <ul>
+        <li>
+          dostawcy serwera VPS, na którym działa aplikacja i baza danych (dane przechowujemy w Unii
+          Europejskiej),
+        </li>
+        <li>
+          Google: przy logowaniu przez Google oraz przy pobieraniu czcionek z Google Fonts (Twoja
+          przeglądarka łączy się wtedy z serwerami Google).
+        </li>
+      </ul>
+
+      <h2>6. Jak długo przechowujemy dane</h2>
+      <p>
+        Dane konta i treści przechowujemy, dopóki konto istnieje. Logi techniczne są usuwane
+        automatycznie po 14 dniach. Po usunięciu konta usuwamy też wszystkie powiązane z nim cele,
+        wpisy, komentarze i wsparcia.
+      </p>
+
+      <h2>7. Twoje prawa</h2>
+      <p>
+        Masz prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania,
+        przeniesienia oraz sprzeciwu. Aby usunąć konto lub skorzystać z innych praw, napisz na
+        <a href="mailto:admin@pamelo.pl">admin@pamelo.pl</a>. Możesz też złożyć skargę do Prezesa
+        Urzędu Ochrony Danych Osobowych.
+      </p>
+
+      <h2>8. Zmiany polityki</h2>
+      <p>
+        O istotnych zmianach poinformujemy w aplikacji. Aktualna wersja jest zawsze dostępna pod tym
+        adresem.
+      </p>
+
+      <footer>
+        <a href="/polityka-prywatnosci.html">Polityka prywatności</a> ·
+        <a href="/regulamin.html">Regulamin</a> · <a href="/">Wróć do aplikacji</a>
+      </footer>
+    </main>
+  </body>
+</html>

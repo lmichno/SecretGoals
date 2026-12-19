@@ -776,6 +776,20 @@ Jednocześnie nie może to naruszyć anonimowości wobec innych użytkowników (
 - (−) Facebook nie zawsze zwraca e-mail. Takie konto powstaje bez e-maila (dlatego `User.email`
   jest opcjonalny) i nie da się go połączyć z istniejącym kontem.
 
+### Aktualizacja (2026-12-19): wdrożenie Google
+
+- Wdrożyliśmy na razie tylko **Google** (Facebook odłożony). Szczegóły i konfiguracja:
+  [`docs/oauth-google.md`](oauth-google.md).
+- Zamiast Passporta użyliśmy **krótkiej własnej implementacji** (Authorization Code + PKCE, `state`
+  w ciasteczku httpOnly, `fetch` do endpointu tokenów Google). Passport w trybie `session: false`
+  i tak wymagał własnego magazynu `state`, a nasz kod to dwa pliki z testami
+  (`googleOAuthService.ts`, `googleAuthController.ts`), bez nowych zależności.
+- Logowanie przez Google jest **opcjonalne w konfiguracji**: bez `GOOGLE_CLIENT_ID` i
+  `GOOGLE_CLIENT_SECRET` serwer działa normalnie, `GET /api/auth/providers` zwraca
+  `{ google: false }`, a przycisk „Kontynuuj z Google” pokazuje informację zamiast błędu.
+- Po zalogowaniu przekierowujemy na `/cele` (nie `/goals`). Adres powrotu ustawia
+  `GOOGLE_REDIRECT_URI`.
+
 ---
 
 ## ADR-017: TypeScript na frontendzie i backendzie

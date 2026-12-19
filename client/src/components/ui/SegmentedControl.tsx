@@ -1,3 +1,6 @@
+import { useId } from 'react'
+import { motion } from 'motion/react'
+import { SPRING } from '../../lib/motion'
 import { cn } from './cn'
 
 interface SegmentedControlProps<T extends string> {
@@ -16,6 +19,8 @@ export function SegmentedControl<T extends string>({
   label,
   className,
 }: SegmentedControlProps<T>) {
+  // Osobne layoutId dla każdej instancji, żeby zielone tło przesuwało się tylko w obrębie tego przełącznika
+  const pillId = useId()
   return (
     <div
       role="tablist"
@@ -33,11 +38,19 @@ export function SegmentedControl<T extends string>({
             aria-selected={selected}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'h-11 rounded-chip text-body cursor-pointer',
-              selected ? 'bg-accent font-bold text-accent-ink' : 'font-medium text-text-secondary'
+              'relative h-11 rounded-chip text-body cursor-pointer transition-colors duration-150',
+              selected ? 'font-bold text-accent-ink' : 'font-medium text-text-secondary'
             )}
           >
-            {opt.label}
+            {selected && (
+              <motion.span
+                layoutId={pillId}
+                transition={SPRING}
+                className="absolute inset-0 rounded-chip bg-accent"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative">{opt.label}</span>
           </button>
         )
       })}
