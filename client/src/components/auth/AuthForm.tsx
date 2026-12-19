@@ -444,13 +444,23 @@ export function AuthForm({ defaultMode = 'login', onSuccess, className }: AuthFo
                       />
                       <span>
                         Akceptuję{' '}
-                        <span className="text-accent-light underline cursor-pointer">
+                        <a
+                          href="/regulamin.html"
+                          target="_blank"
+                          rel="noopener"
+                          className="text-accent-light underline"
+                        >
                           regulamin
-                        </span>{' '}
+                        </a>{' '}
                         i{' '}
-                        <span className="text-accent-light underline cursor-pointer">
+                        <a
+                          href="/polityka-prywatnosci.html"
+                          target="_blank"
+                          rel="noopener"
+                          className="text-accent-light underline"
+                        >
                           politykę prywatności
-                        </span>
+                        </a>
                         .
                       </span>
                     </label>
