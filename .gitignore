@@ -54,6 +54,9 @@ server/coverage/
 server/perf/.perf-manifest.json
 server/perf/results/
 
+# Surowe klipy do rolek (tools/reels/README.md)
+tools/reels/footage/
+
 # Raporty i artefakty testów E2E (Playwright)
 e2e/playwright-report/
 e2e/test-results/

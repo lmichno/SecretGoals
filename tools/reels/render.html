@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  @import url('./node_modules/@fontsource-variable/bricolage-grotesque/index.css');
+  @import url('./node_modules/@fontsource-variable/inter/index.css');
+</style>
+<script type="module">
+  import * as MB from './node_modules/mediabunny/dist/bundles/mediabunny.min.mjs'
+  import { REELS, W, H } from './reels.js'
+
+  const FPS = 30
+  const b64 = async (blob) => {
+    const url = await new Promise((r) => {
+      const f = new FileReader()
+      f.onload = () => r(f.result)
+      f.readAsDataURL(blob)
+    })
+    return url.slice(url.indexOf(',') + 1)
+  }
+
+  window.renderReel = async (slug, preview) => {
+    const reel = REELS[slug]
+    if (!reel) throw new Error(`Nieznana rolka: ${slug}`)
+    // latin-ext jest osobnym plikiem, więc trzeba go wymusić polskimi znakami
+    for (const font of ["800 60px 'Bricolage Grotesque Variable'", "600 30px 'Inter Variable'"]) {
+      const faces = await document.fonts.load(font, 'Zażółć gęślą jaźń 0123')
+      if (!faces.length) throw new Error(`Brak fontu ${font}`)
+    }
+    const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H })
+    const g = canvas.getContext('2d')
+
+    let frameAt = async () => null
+    if (reel.source) {
+      const blob = await (await fetch(`/footage/${reel.source.file}`)).blob()
+      const input = new MB.Input({ source: new MB.BlobSource(blob), formats: MB.ALL_FORMATS })
+      const track = await input.getPrimaryVideoTrack()
+      const sink = new MB.CanvasSink(track, { poolSize: 0 })
+      const end = await track.computeDuration()
+      frameAt = async (t) => {
+        const f = await sink.getCanvas(Math.min(t * reel.source.speed, end - 0.05))
+        return { image: f.canvas, width: f.canvas.width, height: f.canvas.height }
+      }
+    }
+    const draw = async (t) => {
+      const v = await frameAt(t)
+      g.globalAlpha = 1
+      g.clearRect(0, 0, W, H)
+      reel.draw(g, t, v)
+    }
+
+    if (preview) {
+      const n = 8
+      const s = Object.assign(document.createElement('canvas'), { width: 240 * n, height: 427 })
+      for (let i = 0; i < n; i++) {
+        await draw(((i + 0.6) * reel.duration) / n)
+        s.getContext('2d').drawImage(canvas, i * 240, 0, 240, 427)
+      }
+      return { sheet: s.toDataURL('image/png').split(',')[1] }
+    }
+
+    const output = new MB.Output({
+      format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }),
+      target: new MB.BufferTarget(),
+    })
+    const source = new MB.CanvasSource(canvas, {
+      codec: 'avc',
+      bitrate: reel.source ? 2_200_000 : 900_000,
+      keyFrameInterval: 2,
+    })
+    output.addVideoTrack(source, { frameRate: FPS })
+    await output.start()
+    const total = Math.round(reel.duration * FPS)
+    for (let i = 0; i < total; i++) {
+      await draw(i / FPS)
+      await source.add(i / FPS, 1 / FPS)
+    }
+    await output.finalize()
+    await draw(reel.poster)
+    const poster = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.82))
+    return { video: await b64(new Blob([output.target.buffer])), poster: await b64(poster) }
+  }
+</script>

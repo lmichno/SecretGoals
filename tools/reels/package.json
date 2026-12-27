@@ -1,0 +1,14 @@
+{
+  "name": "secretgoals-reels",
+  "private": true,
+  "type": "module",
+  "description": "Generator krótkich rolek do poradników Secret Goals (narzędzie, nie część aplikacji)",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.2.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "mediabunny": "^1.0.0"
+  }
+}
