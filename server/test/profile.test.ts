@@ -141,10 +141,11 @@ describe('PATCH /api/profile/settings', () => {
   })
 })
 
+const login = (password: string) =>
+  request(app).post('/api/auth/login').send({ email: 'test@secretgoals.pl', password })
+
 describe('POST /api/profile/password', () => {
   const change = { currentPassword: 'haslo1234', newPassword: 'noweHaslo5' }
-  const login = (password: string) =>
-    request(app).post('/api/auth/login').send({ email: 'test@secretgoals.pl', password })
 
   it('po zmianie działa tylko nowe hasło', async () => {
     const { agent } = await loggedInAgent()
