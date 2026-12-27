@@ -1,4 +1,4 @@
-// Treści oficjalnego konta Secret Goals (ADR-026). To jest jedyne miejsce, w którym dodajemy i
+// Treści oficjalnego konta Secret Goals (ADR-027). To jest jedyne miejsce, w którym dodajemy i
 // poprawiamy poradniki: po starcie serwera trafiają stąd do bazy (officialContentService.ts).
 // Jak dodać poradnik ze zdjęciem albo rolką: docs/poradniki.md.
 import type { GoalCategory } from '../domain/goalRules.js'

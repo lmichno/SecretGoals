@@ -189,7 +189,7 @@ erDiagram
         TEXT progressEntryId FK "NULL"
         TEXT milestone "NULL; próg, np. streak_21 (ADR-019)"
         TEXT content "NULL; poradnik, notatka albo tekst Pochwal się"
-        TEXT slug UK "NULL; stały klucz poradnika (ADR-026)"
+        TEXT slug UK "NULL; stały klucz poradnika (ADR-027)"
         TEXT category "NULL; kategoria poradnika"
         DATETIME createdAt
     }
@@ -275,4 +275,4 @@ serwisie (ADR-009).
 ### 2.6 Możliwa rozbudowa
 
 Nowy rodzaj wpisu (np. ankieta) to nowa wartość `Post.type` i ewentualnie osobna tabela powiązana z
-`Post`, tak jak `PostMedia` (ADR-026), bez zmian w `Comment` i `Support` (ADR-011).
+`Post`, tak jak `PostMedia` (ADR-027), bez zmian w `Comment` i `Support` (ADR-011).

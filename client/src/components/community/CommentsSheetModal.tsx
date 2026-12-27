@@ -30,7 +30,7 @@ interface CommentsSheetModalProps {
 
 /**
  * Mobilny dolny arkusz komentarzy (09-komentarze.png, S-kom-lista, S-kom-brak, S-kom-blad-pusty).
- * Wzorowany na AddGoalModal: <dialog open> z zarządzaniem fokusem, Escape i AnimatePresence.
+ * <dialog open> z zarządzaniem fokusem, Escape i AnimatePresence.
  */
 export function CommentsSheetModal({
   isOpen,

@@ -113,7 +113,7 @@ model Post {
   /// Próg dla postu "milestone": np. "streak_21", "amount_50", "weeks_4", "completed" (ADR-019)
   milestone       String?
   content         String?
-  /// Stały klucz poradnika z src/content/guides.ts; null dla pozostałych wpisów (ADR-026)
+  /// Stały klucz poradnika z src/content/guides.ts; null dla pozostałych wpisów (ADR-027)
   slug            String?  @unique
   /// Kategoria poradnika (jak Goal.category); null = poradnik ogólny albo inny typ wpisu
   category        String?
@@ -130,7 +130,7 @@ model Post {
   @@index([type, createdAt])
 }
 
-/// Zdjęcie albo rolka wpisu (ADR-026). Pliki serwuje frontend z /media/guides.
+/// Zdjęcie albo rolka wpisu (ADR-027). Pliki serwuje frontend z /media/guides.
 model PostMedia {
   postId    String  @id
   /// "image" | "video"

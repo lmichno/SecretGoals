@@ -6,7 +6,7 @@ import { syncOfficialContent } from './services/officialContentService.js'
 
 const SHUTDOWN_TIMEOUT_MS = 10_000
 
-// Poradniki oficjalnego konta (ADR-026). Błąd nie blokuje startu: aplikacja działa bez nowych treści.
+// Poradniki oficjalnego konta (ADR-027). Błąd nie blokuje startu: aplikacja działa bez nowych treści.
 try {
   const guides = await syncOfficialContent()
   logger.info({ guides }, 'Zsynchronizowano poradniki Secret Goals')

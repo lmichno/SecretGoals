@@ -24,7 +24,7 @@ const guide = (over: Partial<OfficialGuide> = {}): OfficialGuide => ({
 
 beforeEach(resetDatabase)
 
-describe('ADR-026: treści oficjalnego konta', () => {
+describe('ADR-027: treści oficjalnego konta', () => {
   it('poradniki mają unikalne klucze, poprawne daty i istniejące pliki', () => {
     const slugs = OFFICIAL_GUIDES.map((g) => g.slug)
     expect(new Set(slugs).size).toBe(slugs.length)

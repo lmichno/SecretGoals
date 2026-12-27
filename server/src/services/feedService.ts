@@ -40,7 +40,7 @@ export interface PublicGoalStats {
   thisWeekCount: number | null
 }
 
-/** Zdjęcie albo rolka poradnika (ADR-026) */
+/** Zdjęcie albo rolka poradnika (ADR-027) */
 export interface PostMediaDto {
   kind: 'image' | 'video'
   url: string
@@ -56,7 +56,7 @@ export interface PostDto {
   milestone: MilestoneKey | null
   content: string | null
   createdAt: Date
-  /** isOfficial = konto Secret Goals (ADR-026) */
+  /** isOfficial = konto Secret Goals (ADR-027) */
   author: { alias: string; isOfficial: boolean }
   isMine: boolean
   goal: {

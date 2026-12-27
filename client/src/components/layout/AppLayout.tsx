@@ -22,6 +22,8 @@ export function AppLayout() {
   const [searchParams, setSearchParams] = useSearchParams()
   if (!user) return null
 
+  // Podstrony tej samej zakładki (np. /cele/nowy) nie montują jej od nowa.
+  const section = location.pathname.split('/')[1]
   const isCommunity = location.pathname === '/spolecznosc'
   const activeFilter = parseFeedFilterParam(searchParams.get('filter'))
 
@@ -153,7 +155,7 @@ export function AppLayout() {
         <ErrorBoundary variant="section" resetKey={location.pathname}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={location.pathname}
+              key={section}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0, transition: enter('base') }}
               exit={{ opacity: 0, transition: exit('fast') }}

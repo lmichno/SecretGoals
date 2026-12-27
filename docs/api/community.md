@@ -79,7 +79,7 @@ Nieznany filtr daje `400 { "error": "Nieznany filtr feedu" }`.
 - `goal.stats` to aktualny stan celu (ten sam co na ekranie celu), a nie stan z chwili wpisu.
   Znaczenie pól opisuje [`goals.md`](goals.md).
 - `entry` to wpis postępu, który utworzył post (dla `progress` i `milestone`), inaczej `null`.
-- `author.isOfficial`: `true` dla konta Secret Goals (ADR-026).
+- `author.isOfficial`: `true` dla konta Secret Goals (ADR-027).
 - `category`: kategoria poradnika, `null` dla poradnika ogólnego i pozostałych typów (tam jest
   `goal.category`).
 - `media`: zdjęcie albo rolka poradnika, inaczej `null`:

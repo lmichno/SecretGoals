@@ -63,7 +63,10 @@ function AppContent() {
     >
       <Routes>
         <Route element={<AppLayout />}>
-          <Route path="/cele" element={<GoalsPage />} />
+          {/* GoalsPage sam pokazuje kreator pod /cele/nowy, dzięki czemu lista celów zostaje wczytana. */}
+          <Route path="/cele" element={<GoalsPage />}>
+            <Route path="nowy" element={null} />
+          </Route>
           <Route path="/spolecznosc" element={<CommunityPage />} />
           <Route path="/profil" element={<ProfilePage />} />
         </Route>

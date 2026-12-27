@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { celebrationCanvas } from '../helpers/animations'
 import { createTestCredentials, navigateToSection, registerViaUi } from '../helpers/auth'
 import { getTodayWarsaw, setGoalCreatedAtInDb, shiftDay } from '../helpers/db'
-import { createGoalViaUi, openAddGoalModal, selectGoalInSwitcher } from '../helpers/goals'
+import { createGoalViaUi, openGoalWizard, selectGoalInSwitcher } from '../helpers/goals'
 
 test.use({ reducedMotion: 'no-preference' })
 
@@ -205,14 +205,14 @@ test.describe('Animacje, przejścia i nagrody', () => {
     expect(errors).toEqual([])
   })
 
-  test('modal „Nowy cel” otwiera się i zamyka z animacją', async ({ page }) => {
+  test('kreator „Nowy cel” otwiera się i zamyka z animacją', async ({ page }) => {
     const creds = createTestCredentials('anim-modal')
     await registerViaUi(page, creds)
 
-    await openAddGoalModal(page)
+    await openGoalWizard(page)
     await page
       .getByRole('dialog', { name: 'Nowy cel' })
-      .getByRole('button', { name: 'Zamknij formularz' })
+      .getByRole('button', { name: 'Zamknij kreator' })
       .click()
 
     await expect(page.getByRole('dialog', { name: 'Nowy cel' })).toHaveCount(0)

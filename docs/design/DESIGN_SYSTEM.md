@@ -170,6 +170,7 @@ zapisie postępu przez serwer.
 - Wejścia używają krzywej `easeOut` (`[0.22, 1, 0.36, 1]`), wyjścia `easeIn` (`[0.4, 0, 1, 1]`) w
   ok. 70% czasu wejścia.
 - Przesunięcia są małe (8–16 px), bez obrotów i skalowania powyżej `1.05` poza nagrodami.
+  Wyjątek: kroki kreatora celu przesuwają się w poziomie o 48 px, żeby było widać kierunek.
 - Animujemy wyłącznie `opacity`, `transform` (`x`, `y`, `scale`, `scaleX`) oraz wysokość/układ
   przez `layout` i `AnimatePresence`.
 - Przy `prefers-reduced-motion: reduce` ustawiamy globalnie `MotionGlobalConfig.skipAnimations = true`
