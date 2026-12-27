@@ -45,6 +45,7 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-023 | Społeczność: feed, „Wspieram” i komentarze (US04)                 | Zaakceptowana | Tak       | Logiczny, Procesu |
 | ADR-024 | Obsługa błędów, Error Recovery i korelacja żądań                  | Zaakceptowana | Tak       | Procesu, Fizyczny |
 | ADR-025 | Profil: zmiana aliasu, statystyki, ustawienia i eksport danych      | Zaakceptowana | Tak       | Logiczny, Dane    |
+| ADR-026 | Pełnoekranowy kreator nowego celu                                 | Zaakceptowana | Tak       | Logiczny          |
 
 Wymagania, z których wynikają decyzje (widok „+1”, czyli przypadki użycia), są w
 [`docs/user-stories_and_use-case/user_stories.md`](user-stories_and_use-case/user_stories.md)
@@ -1312,6 +1313,53 @@ Kontrakt dla frontendu: [`docs/api/profile.md`](api/profile.md).
   (ADR-008).
 - (−) Wyłączone kamienie milowe chowamy w feedzie, ale wpis otwarty bezpośrednio po id nadal działa.
 - (−) Usunięcie konta nadal wymaga e-maila do zespołu.
+
+---
+
+## ADR-026: Pełnoekranowy kreator nowego celu
+
+**Status:** Zaakceptowana · **Data:** 2026-12-27
+
+### Kontekst
+
+Formularz dodawania celu (US02) był jedną długą listą pól w oknie nad ekranem Cele. Na telefonie
+wymagał przewijania, pokazywał wszystkie decyzje naraz i w niczym nie pomagał, a o limicie
+5 aktywnych celów użytkownik dowiadywał się dopiero po wypełnieniu całości.
+
+### Decyzja
+
+Zastępujemy okno pełnoekranowym kreatorem pod adresem `/cele/nowy`, z jednym pytaniem na ekran:
+kategoria → nazwa → sposób liczenia postępu → termin (opcjonalny) → opis (opcjonalny) →
+podsumowanie z widocznością.
+
+- **Podpowiedzi liczy klient, z prostych reguł** (`client/src/utils/goalWizard.ts`): gotowe nazwy dla
+  kategorii, polecany typ celu z wartością (najpierw konkret z nazwy, np. „3 000 zł” albo „3 razy
+  w tygodniu”, potem gotowa propozycja, na końcu domyślny typ kategorii) i tempo wynikające
+  z terminu („Wychodzi około 837 zł miesięcznie”). Wybór użytkownika zawsze wygrywa z podpowiedzią.
+- **Krok jest w adresie (`?krok=3`), a każde przejście to wpis w historii przeglądarki**, więc gest
+  „wstecz” cofa o jeden krok. Wpisane dane trzymamy tylko w pamięci: po odświeżeniu kreator
+  zaczyna się od początku i nie zostawia śladu po wrażliwym celu na cudzym urządzeniu.
+- **`/cele/nowy` jest podtrasą ekranu Cele.** `GoalsPage` pozostaje zamontowany, więc lista celów
+  nie wczytuje się ponownie, a limit aktywnych celów sprawdzamy już przy otwarciu.
+- API i walidacja serwera się nie zmieniają (`docs/api/goals.md`). Błąd pola z serwera otwiera krok,
+  na którym jest to pole.
+
+### Rozważone alternatywy
+
+- **Kroki w dotychczasowym oknie:** mniej zmian, ale na telefonie nadal mało miejsca i brak obsługi
+  gestu „wstecz”.
+- **Osobna strona poza `GoalsPage`:** prostszy routing, ale po zapisie trzeba ponownie pobrać listę
+  i przekazywać, który cel wybrać.
+- **Podpowiedzi z modelu językowego:** lepiej rozumiałyby nietypowe nazwy, ale treść celu
+  wychodziłaby poza aplikację, co kłóci się z anonimowością.
+
+### Konsekwencje
+
+- (+) Jedna decyzja na ekran, a opcjonalne kroki można przejść jednym kliknięciem.
+- (+) Kategoria jest teraz świadomym wyborem (wcześniej domyślnie „Inne”), więc lepiej działa
+  dopasowanie rówieśnika (ADR-012).
+- (−) Osoba, która dokładnie wie, czego chce, klika więcej razy niż w jednym formularzu.
+- (−) Listę podpowiedzi utrzymujemy ręcznie w kodzie klienta.
 
 ---
 

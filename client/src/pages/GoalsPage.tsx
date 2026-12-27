@@ -7,6 +7,8 @@ import { Button, Card } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import { useGoals } from '../hooks/useGoals'
 import { useGoalProgress } from '../hooks/useGoalProgress'
+import { useGoalWizardRoute } from '../hooks/useGoalWizardRoute'
+import { MAX_ACTIVE_GOALS } from '../utils/goalWizard'
 import { MobileHeader } from '../components/layout/MobileHeader'
 import { GoalSwitcher } from '../components/goals/GoalSwitcher'
 import { GoalCard } from '../components/goals/GoalCard'
@@ -18,7 +20,7 @@ import { DeadlineBanner } from '../components/goals/DeadlineBanner'
 import { PeerCard } from '../components/goals/PeerCard'
 import { EmptyGoalsState } from '../components/goals/EmptyGoalsState'
 import { GoalsLoadError } from '../components/goals/GoalsLoadError'
-import { AddGoalModal } from '../components/goals/AddGoalModal'
+import { AddGoalWizard } from '../components/goals/wizard/AddGoalWizard'
 
 const goalPanelVariants: Variants = {
   enter: (dir: number) => ({ opacity: 0, x: 12 * dir }),
@@ -32,7 +34,7 @@ const goalPanelVariants: Variants = {
  */
 export function GoalsPage() {
   const { user } = useAuth()
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const wizardRoute = useGoalWizardRoute()
   const [addGoalPrefill, setAddGoalPrefill] = useState<Partial<CreateGoalInput> | undefined>(
     undefined
   )
@@ -99,14 +101,10 @@ export function GoalsPage() {
 
   if (!user) return null
 
-  const openAddModal = (prefill?: Partial<CreateGoalInput>) => {
+  /** Z gotowymi danymi (powtórzenie ukończonego celu) kreator otwiera się na podsumowaniu. */
+  const openWizard = (prefill?: Partial<CreateGoalInput>) => {
     setAddGoalPrefill(prefill)
-    setIsAddModalOpen(true)
-  }
-
-  const closeAddModal = () => {
-    setIsAddModalOpen(false)
-    setAddGoalPrefill(undefined)
+    wizardRoute.open({ atSummary: prefill !== undefined })
   }
 
   const onGoalArchived = (goalId: string) => {
@@ -133,7 +131,7 @@ export function GoalsPage() {
             size="md"
             className="hidden px-[18px] lg:inline-flex"
             icon={<Plus size={18} aria-hidden="true" />}
-            onClick={() => openAddModal()}
+            onClick={() => openWizard()}
           >
             Nowy cel
           </Button>
@@ -147,7 +145,7 @@ export function GoalsPage() {
       ) : loadFailed ? (
         <GoalsLoadError onRetry={() => void refreshGoals()} />
       ) : goals.length === 0 ? (
-        <EmptyGoalsState alias={user.alias} onAddGoal={() => openAddModal()} />
+        <EmptyGoalsState alias={user.alias} onAddGoal={() => openWizard()} />
       ) : (
         <motion.div
           key="goals-list"
@@ -159,7 +157,7 @@ export function GoalsPage() {
             goals={goals}
             selectedGoalId={selectedGoalId}
             onSelectGoal={setSelectedGoalId}
-            onAddGoal={() => openAddModal()}
+            onAddGoal={() => openWizard()}
           />
 
           <AnimatePresence mode="wait" initial={false} custom={goalTransition.direction}>
@@ -194,7 +192,7 @@ export function GoalsPage() {
                       latestThisWeekSessionId={latestThisWeekSessionId}
                       onSubmitProgress={submitProgress}
                       onDeleteEntry={deleteEntry}
-                      onAddNewGoal={() => openAddModal()}
+                      onAddNewGoal={() => openWizard()}
                     />
                     <ProgressHistoryCard
                       entries={entries}
@@ -229,13 +227,14 @@ export function GoalsPage() {
       <MilestoneCelebrationModal
         celebration={celebration}
         onClose={closeCelebration}
-        onStartNewGoal={(prefill) => openAddModal(prefill)}
+        onStartNewGoal={(prefill) => openWizard(prefill)}
       />
 
-      <AddGoalModal
-        isOpen={isAddModalOpen}
+      <AddGoalWizard
+        route={wizardRoute}
+        today={today}
+        limitReached={goals.filter((g) => g.status === 'active').length >= MAX_ACTIVE_GOALS}
         initialValues={addGoalPrefill}
-        onClose={closeAddModal}
         onGoalCreated={handleGoalCreated}
       />
     </main>
