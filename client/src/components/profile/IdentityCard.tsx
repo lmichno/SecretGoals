@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { apiSuggestAlias } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -109,18 +109,13 @@ export function IdentityCard({ alias, joinedAt }: IdentityCardProps) {
             <Button
               variant="outline"
               size="md"
-              icon={<RotateCcw size={16} aria-hidden="true" />}
+              icon={<RotateCcw size={16} className="shrink-0" aria-hidden="true" />}
               onClick={() => void draw()}
               disabled={busy !== null}
             >
               Losuj inny
             </Button>
-            <Button
-              size="md"
-              icon={<Check size={18} aria-hidden="true" />}
-              onClick={() => void save()}
-              disabled={busy !== null}
-            >
+            <Button size="md" onClick={() => void save()} disabled={busy !== null}>
               {busy === 'save' ? 'Zapisuję…' : 'Zapisz alias'}
             </Button>
           </div>
