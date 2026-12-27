@@ -205,13 +205,7 @@ export function getPostCardPresentation(
       title,
       body,
       progress: null,
-      meta: [
-        post.author.isOfficial ? 'oficjalne konto' : 'poradnik',
-        relativeTime,
-        post.media?.credit,
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      meta: [relativeTime, post.media?.credit].filter(Boolean).join(' · '),
       commentsSubject: title,
       isCompletedGoal: false,
     }

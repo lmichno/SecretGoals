@@ -243,10 +243,15 @@ test.describe('US04 – Społeczność: feed, wsparcie i komentarze', () => {
     const creds = createTestCredentials('us04-guides')
     await registerViaUi(page, creds)
     await navigateToSection(page, 'Społeczność')
+    const guidesLoaded = page.waitForResponse((res) => res.url().includes('filter=guides'))
     await selectFeedFilter(page, 'Poradniki')
+    await guidesLoaded
 
     const reel = page.locator('article', { hasText: 'Głód nikotynowy: przeczekaj 10 minut' })
-    await reel.scrollIntoViewIfNeeded()
+    // Lista „Dla Ciebie” znika dopiero po animacji zmiany filtra
+    await expect(async () => {
+      await reel.scrollIntoViewIfNeeded({ timeout: 1000 })
+    }).toPass()
     await expect(reel.getByText('Secret Goals', { exact: true })).toBeVisible()
     await expect(reel.getByText('Oficjalne konto', { exact: true })).toBeAttached()
     await expect(reel.getByText(/wideo AI/)).toBeVisible()
