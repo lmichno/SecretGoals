@@ -14,6 +14,7 @@ import {
 import { Button, FilterChip, cn } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import { useCommunityFeed } from '../hooks/useCommunityFeed'
+import { useSingleSlideSwipe } from '../hooks/useSingleSlideSwipe'
 import { usePostComments } from '../hooks/usePostComments'
 import { FEED_FILTER_TABS, parseFeedFilterParam } from '../utils/communityFormat'
 
@@ -209,6 +210,7 @@ export function CommunityPage() {
   }, [comments, currentDraft, resolvedActivePostId])
 
   const hasPosts = !loading && !loadFailed && posts.length > 0
+  useSingleSlideSwipe(feedContainerRef, hasPosts ? filter : null)
   const currentUserAlias = user?.alias ?? ''
 
   return (
@@ -258,7 +260,7 @@ export function CommunityPage() {
             key={filter}
             ref={feedContainerRef}
             aria-label="Feed Społeczności"
-            className="scrollbar-none flex min-h-0 flex-1 snap-y snap-mandatory flex-col overflow-y-auto"
+            className="scrollbar-none @container-size flex min-h-0 flex-1 snap-y snap-mandatory flex-col overflow-y-auto"
           >
             {posts.map((post) => (
               <FeedPostCard
