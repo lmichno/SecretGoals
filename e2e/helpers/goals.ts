@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 export type GoalCategoryLabel = 'Nałóg' | 'Finanse' | 'Sport' | 'Kariera' | 'Zdrowie' | 'Inne'
 export type GoalTypeLabel = 'Seria dzienna' | 'Cel kwotowy' | 'Licznik tygodniowy'
@@ -14,10 +14,22 @@ export interface CreateGoalOptions {
   visibility?: GoalVisibilityLabel
 }
 
+/** Pełnoekranowy kreator celu. */
+export function goalWizard(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Nowy cel' })
+}
+
+/** Klika „Dalej” (na kroku z pustym opisem: „Pomiń”) i czeka na wskazany krok. */
+export async function goToNextStep(page: Page, stepNumber: number): Promise<void> {
+  const wizard = goalWizard(page)
+  await wizard.getByRole('button', { name: /^(Dalej|Pomiń)$/ }).click()
+  await expect(wizard.getByText(`Krok ${stepNumber} z 6`)).toBeVisible()
+}
+
 /**
- * Otwiera modal dodawania celu niezależnie od pustego stanu oraz rozdzielczości (mobile vs desktop).
+ * Otwiera kreator celu niezależnie od pustego stanu oraz rozdzielczości (mobile vs desktop).
  */
-export async function openAddGoalModal(page: Page): Promise<void> {
+export async function openGoalWizard(page: Page): Promise<void> {
   const firstGoalBtn = page.getByRole('button', { name: 'Dodaj pierwszy cel' })
   const desktopBtn = page.getByRole('button', { name: 'Nowy cel', exact: true })
   const mobileBtn = page
@@ -28,63 +40,67 @@ export async function openAddGoalModal(page: Page): Promise<void> {
   await expect(trigger).toBeVisible()
   await trigger.click()
 
-  await expect(page.getByRole('dialog', { name: 'Nowy cel' })).toBeVisible()
+  await expect(goalWizard(page)).toBeVisible()
 }
 
 /**
- * Wypełnia i wysyła formularz tworzenia celu w otwartym modalu.
+ * Przechodzi otwarty kreator od kategorii do podsumowania, bez zapisu.
+ * Bez podanego typu zostaje ten, który podpowiada aplikacja.
  */
-export async function fillAndSubmitGoalModal(
+export async function fillGoalWizard(page: Page, options: CreateGoalOptions): Promise<void> {
+  const wizard = goalWizard(page)
+
+  await wizard.getByRole('radio', { name: options.category ?? 'Inne' }).check({ force: true })
+  await goToNextStep(page, 2)
+
+  await wizard.locator('#sg-gname').fill(options.title)
+  await goToNextStep(page, 3)
+
+  if (options.type) {
+    await wizard.getByRole('radio', { name: options.type }).check({ force: true })
+  }
+  if (options.targetValue !== undefined) {
+    if (options.type === 'Licznik tygodniowy') {
+      await wizard
+        .getByRole('radio', { name: options.targetValue, exact: true })
+        .check({ force: true })
+    } else {
+      await wizard.locator('#sg-gtarget').fill(options.targetValue)
+    }
+  }
+  await goToNextStep(page, 4)
+
+  if (options.targetDate !== undefined) {
+    await wizard.locator('#sg-gdate').fill(options.targetDate)
+  }
+  await goToNextStep(page, 5)
+
+  if (options.description !== undefined) {
+    await wizard.locator('#sg-gdesc').fill(options.description)
+  }
+  await goToNextStep(page, 6)
+
+  if (options.visibility) {
+    await wizard.getByRole('radio', { name: options.visibility }).check({ force: true })
+  }
+}
+
+/** Przechodzi cały kreator i zapisuje cel. */
+export async function fillAndSubmitGoalWizard(
   page: Page,
   options: CreateGoalOptions
 ): Promise<void> {
-  const dialog = page.getByRole('dialog', { name: 'Nowy cel' })
-
-  await dialog.locator('#sg-gname').fill(options.title)
-
-  if (options.description !== undefined) {
-    await dialog.locator('#sg-gdesc').fill(options.description)
-  }
-
-  if (options.category) {
-    await dialog
-      .locator('fieldset', { hasText: 'Kategoria' })
-      .locator('label', { hasText: options.category })
-      .click()
-  }
-
-  if (options.type) {
-    await dialog
-      .locator('fieldset', { hasText: 'Typ celu' })
-      .locator('label', { hasText: options.type })
-      .click()
-  }
-
-  if (options.targetValue !== undefined) {
-    await dialog.locator('#sg-gtarget').fill(options.targetValue)
-  }
-
-  if (options.targetDate !== undefined) {
-    await dialog.locator('#sg-gdate').fill(options.targetDate)
-  }
-
-  if (options.visibility) {
-    await dialog
-      .locator('fieldset', { hasText: 'Widoczność' })
-      .locator('label', { hasText: options.visibility })
-      .click()
-  }
-
-  await dialog.getByRole('button', { name: 'Utwórz cel' }).click()
+  await fillGoalWizard(page, options)
+  await goalWizard(page).getByRole('button', { name: 'Utwórz cel' }).click()
 }
 
 /**
- * Otwiera modal, tworzy cel i czeka na jego zamknięcie oraz wyświetlenie karty celu.
+ * Otwiera kreator, tworzy cel i czeka na zamknięcie kreatora oraz wyświetlenie karty celu.
  */
 export async function createGoalViaUi(page: Page, options: CreateGoalOptions): Promise<void> {
-  await openAddGoalModal(page)
-  await fillAndSubmitGoalModal(page, options)
-  await expect(page.getByRole('dialog', { name: 'Nowy cel' })).toBeHidden()
+  await openGoalWizard(page)
+  await fillAndSubmitGoalWizard(page, options)
+  await expect(goalWizard(page)).toBeHidden()
   await expect(
     page.getByLabel('Wybrany cel').getByRole('heading', { name: options.title })
   ).toBeVisible()

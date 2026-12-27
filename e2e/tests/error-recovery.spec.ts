@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createTestCredentials, loginViaUi, registerViaUi } from '../helpers/auth'
-import { fillAndSubmitGoalModal, openAddGoalModal } from '../helpers/goals'
+import { fillAndSubmitGoalWizard, openGoalWizard } from '../helpers/goals'
 
 test.describe('Odporność komunikacji i odzyskiwanie po błędach (ADR-024)', () => {
   test('automatycznie ponawia GET po chwilowym 502 HTML z proxy i wczytuje cele', async ({
@@ -51,15 +51,15 @@ test.describe('Odporność komunikacji i odzyskiwanie po błędach (ADR-024)', (
       })
     })
 
-    await openAddGoalModal(page)
+    await openGoalWizard(page)
     const dialog = page.getByRole('dialog', { name: 'Nowy cel' })
-    await fillAndSubmitGoalModal(page, { title: 'Testowy cel bez duplikatu' })
+    await fillAndSubmitGoalWizard(page, { title: 'Testowy cel bez duplikatu' })
 
     await expect(dialog).toBeVisible()
     const alert = dialog.getByRole('alert')
     await expect(alert).toContainText('Nie udało się zapisać celu')
     await expect(alert).toContainText('Wpisane dane zostały w formularzu.')
-    await expect(dialog.locator('#sg-gname')).toHaveValue('Testowy cel bez duplikatu')
+    await expect(dialog.getByText('Testowy cel bez duplikatu', { exact: true })).toBeVisible()
     await expect(dialog).not.toContainText('<html>')
     await expect(dialog).not.toContainText('502 Bad Gateway')
     expect(postAttempts).toBe(1)
@@ -106,9 +106,9 @@ test.describe('Odporność komunikacji i odzyskiwanie po błędach (ADR-024)', (
       })
     })
 
-    await openAddGoalModal(page)
+    await openGoalWizard(page)
     const dialog = page.getByRole('dialog', { name: 'Nowy cel' })
-    await fillAndSubmitGoalModal(page, { title: 'Cel z uciętym JSON' })
+    await fillAndSubmitGoalWizard(page, { title: 'Cel z uciętym JSON' })
 
     await expect(dialog).toBeVisible()
     await expect(
