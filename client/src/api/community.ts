@@ -14,6 +14,16 @@ export interface PublicGoalStats {
   thisWeekCount: number | null
 }
 
+/** Zdjęcie albo rolka poradnika (ADR-025). */
+export interface PostMedia {
+  kind: 'image' | 'video'
+  url: string
+  posterUrl: string | null
+  alt: string
+  /** Pochodzenie materiału, np. „obraz AI”. */
+  credit: string | null
+}
+
 /** Wpis w feedzie Społeczności (GET /api/feed oraz GET /api/posts/:id). Bez e-maila i id autora (ADR-007). */
 export interface FeedPost {
   id: string
@@ -21,7 +31,8 @@ export interface FeedPost {
   milestone: MilestoneKey | null
   content: string | null
   createdAt: string
-  author: { alias: string }
+  /** isOfficial: konto Secret Goals (ADR-025). */
+  author: { alias: string; isOfficial: boolean }
   isMine: boolean
   goal: {
     id: string
@@ -37,6 +48,9 @@ export interface FeedPost {
     kind: EntryKind
     value: number
   } | null
+  /** Kategoria poradnika; kategoria celu jest w goal.category. */
+  category: GoalCategory | null
+  media: PostMedia | null
   supportCount: number
   commentCount: number
   supportedByMe: boolean
