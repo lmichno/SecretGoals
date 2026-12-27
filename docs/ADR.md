@@ -1387,6 +1387,9 @@ dodawanie kolejnych. Nikt nie musi się na to konto logować, a panelu administr
   720×1280, do 15 s, bez dźwięku) z plakatem WebP.
 - **Odtwarzanie:** gra tylko rolka na aktywnym slajdzie, dotknięcie ją pauzuje, a przy ograniczonym
   ruchu nie startuje sama. Każde medium ma opis `alt`.
+- **Układ:** karta z medium trzyma proporcje 9:16, a obraz ma zawsze pełną szerokość, więc napisy w
+  rolce nie tracą boków. Jeden gest dotykowy przesuwa feed najwyżej o jeden wpis
+  (`useSingleSlideSwipe`), bo samo `scroll-snap-stop` nie zatrzymywało długiego, szybkiego gestu.
 - **Oznaczenie AI:** zdjęcia i ujęcia wygenerowane przez AI mają przy wpisie dopisek „obraz AI” albo
   „wideo AI”.
 

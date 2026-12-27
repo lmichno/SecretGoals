@@ -274,4 +274,41 @@ test.describe('US04 – Społeczność: feed, wsparcie i komentarze', () => {
       .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0)
   })
+
+  test('rolka mieści się w karcie na szerokość w każdym rozmiarze okna', async ({ page }) => {
+    const creds = createTestCredentials('us04-reel-size')
+    await registerViaUi(page, creds)
+    await navigateToSection(page, 'Społeczność')
+    const guidesLoaded = page.waitForResponse((res) => res.url().includes('filter=guides'))
+    await selectFeedFilter(page, 'Poradniki')
+    await guidesLoaded
+
+    const reel = page.locator('article', { hasText: 'Głód nikotynowy: przeczekaj 10 minut' })
+    const isMobile = (page.viewportSize()?.width ?? 0) < 1024
+    const sizes = isMobile
+      ? [
+          { width: 360, height: 840 },
+          { width: 375, height: 667 },
+        ]
+      : [
+          { width: 1440, height: 1307 },
+          { width: 1024, height: 768 },
+          { width: 1920, height: 700 },
+        ]
+    for (const size of sizes) {
+      await page.setViewportSize(size)
+      await expect
+        .poll(() =>
+          reel.locator('video').evaluate((video) => {
+            const box = video.getBoundingClientRect()
+            const card = video.parentElement?.parentElement?.getBoundingClientRect()
+            return {
+              ratio: Math.round((box.width / box.height) * 100) / 100,
+              sidesCut: Math.round(box.width - (card?.width ?? 0)),
+            }
+          })
+        )
+        .toEqual({ ratio: 0.56, sidesCut: 0 })
+    }
+  })
 })
