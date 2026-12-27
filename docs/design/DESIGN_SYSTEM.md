@@ -139,7 +139,8 @@ Każdy element ma swój stopień. Nie używamy `rounded`, `rounded-lg`, `rounded
 - Ikony: Lucide (`lucide-react`), `strokeWidth` 2 (2.5 dla „check” i „plus” w przyciskach głównych),
   18–20 px w przyciskach, 24 px w nawigacji.
 - Bez cieni (`shadow-*`) i bez gradientów. Głębię dają kolejne odcienie powierzchni i obramowanie 1 px.
-  Jedyny gradient to zanikające tło pod nagłówkiem feedu (z `bg` do przezroczystości).
+  Wyjątki to zanikające tło pod nagłówkiem feedu i przyciemnienie pod tekstem na zdjęciu albo rolce
+  (oba z `bg` do przezroczystości).
 
 ## Układ
 

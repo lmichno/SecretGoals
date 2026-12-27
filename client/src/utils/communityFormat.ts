@@ -200,12 +200,12 @@ export function getPostCardPresentation(
 
     return {
       bgClass,
-      tag: 'Poradnik',
+      tag: post.category ? `Poradnik · ${CATEGORY_LABELS[post.category]}` : 'Poradnik',
       hero: null,
       title,
       body,
       progress: null,
-      meta: `poradnik zespołu · ${relativeTime}`,
+      meta: [relativeTime, post.media?.credit].filter(Boolean).join(' · '),
       commentsSubject: title,
       isCompletedGoal: false,
     }

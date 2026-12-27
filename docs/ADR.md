@@ -46,6 +46,7 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-024 | Obsługa błędów, Error Recovery i korelacja żądań                  | Zaakceptowana | Tak       | Procesu, Fizyczny |
 | ADR-025 | Profil: zmiana aliasu, statystyki, ustawienia i eksport danych      | Zaakceptowana | Tak       | Logiczny, Dane    |
 | ADR-026 | Pełnoekranowy kreator nowego celu                                 | Zaakceptowana | Tak       | Logiczny          |
+| ADR-027 | Oficjalne konto Secret Goals, poradniki i media                   | Zaakceptowana | Tak       | Logiczny, Fizyczny |
 
 Wymagania, z których wynikają decyzje (widok „+1”, czyli przypadki użycia), są w
 [`docs/user-stories_and_use-case/user_stories.md`](user-stories_and_use-case/user_stories.md)
@@ -1363,12 +1364,54 @@ podsumowanie z widocznością.
 
 ---
 
+## ADR-027: Oficjalne konto Secret Goals, poradniki i media
+
+**Status:** Zaakceptowana · **Data:** 2026-12-27
+
+### Kontekst
+
+Społeczność ma filtr „Poradniki”, ale poradniki istniały tylko w danych testowych. Potrzebujemy
+jednego konta, z którego publikujemy treści ze zdjęciami i krótkimi rolkami, i prostego sposobu na
+dodawanie kolejnych. Nikt nie musi się na to konto logować, a panelu administratora nie mamy.
+
+### Decyzja
+
+- **Konto:** alias `Secret Goals`, `role = 'team'`, bez e-maila, hasła i Google, więc nie da się na
+  nie zalogować. Dawne konto `ZespolSecretGoals` dostaje nową nazwę razem ze swoimi wpisami.
+- **Treści w kodzie:** `server/src/content/guides.ts`. Po starcie serwera `syncOfficialContent()`
+  zapisuje je w bazie po stałym kluczu `Post.slug`. Operacja jest idempotentna, zachowuje komentarze
+  i wsparcie, niczego nie usuwa, a jej błąd nie blokuje startu aplikacji.
+- **Data publikacji:** wpis z przyszłą datą pojawia się przy pierwszym starcie serwera po tej dacie.
+- **Media:** tabela `PostMedia` (jeden do jednego z `Post`), zgodnie z ADR-011. Pliki są w
+  `client/public/media/guides` i serwuje je Nginx. Dopuszczamy zdjęcie WebP albo rolkę MP4 (H.264,
+  720×1280, do 15 s, bez dźwięku) z plakatem WebP.
+- **Odtwarzanie:** gra tylko rolka na aktywnym slajdzie, dotknięcie ją pauzuje, a przy ograniczonym
+  ruchu nie startuje sama. Każde medium ma opis `alt`.
+- **Oznaczenie AI:** zdjęcia i ujęcia wygenerowane przez AI mają przy wpisie dopisek „obraz AI” albo
+  „wideo AI”.
+
+### Rozważone alternatywy
+
+- **Panel do publikowania w aplikacji:** wymaga ról, wysyłania plików i moderacji, a treści dodajemy
+  rzadko i w repozytorium.
+- **Osobny magazyn plików (S3):** ma sens przy plikach użytkowników. Kilkanaście MB naszych mediów
+  mieści się w obrazie frontendu.
+- **Osadzanie filmów z YouTube:** śledzi użytkowników i wymaga poluzowania CSP.
+
+### Konsekwencje
+
+- (+) Nowy poradnik to zwykły pull request z historią zmian i przeglądem treści.
+- (−) Publikacja wymaga wdrożenia, a media powiększają repozytorium (dziś ok. 11 MB).
+- (−) Usunięcie poradnika z pliku nie usuwa go z bazy, trzeba to zrobić osobno.
+
+---
+
 ## Poza zakresem obecnych decyzji
 
 Świadomie odkładamy na później (osobne ADR-y, gdy staną się potrzebne): testy jednostkowe komponentów
-frontendu, wdrożenie aplikacji na serwer, konteneryzację i CI/CD, przechowywanie plików multimedialnych
-(np. wideo do rolek), reset hasła i weryfikację e-maila, moderację treści i zgłaszanie nadużyć oraz
-powiadomienia o nawykach.
+frontendu, wdrożenie aplikacji na serwer, konteneryzację i CI/CD, przechowywanie plików
+wysyłanych przez użytkowników (media poradników opisuje ADR-027), reset hasła i weryfikację e-maila,
+moderację treści i zgłaszanie nadużyć oraz powiadomienia o nawykach.
 
 ---
 

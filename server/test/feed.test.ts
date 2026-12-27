@@ -46,7 +46,7 @@ describe('GET /api/feed (US04)', () => {
       type: 'progress',
       milestone: null,
       content: 'Kawa bez papierosa',
-      author: { alias: expect.any(String) },
+      author: { alias: expect.any(String), isOfficial: false },
       isMine: false,
       goal: {
         id: goalId,
@@ -91,7 +91,9 @@ describe('GET /api/feed (US04)', () => {
       type: 'guide',
       goal: null,
       entry: null,
-      author: { alias: 'ZespolSecretGoals' },
+      author: { alias: 'Secret Goals', isOfficial: true },
+      category: null,
+      media: null,
     })
   })
 

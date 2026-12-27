@@ -2,8 +2,17 @@ import { app } from './app.js'
 import { config } from './config.js'
 import { logger } from './logger.js'
 import prisma from './prisma.js'
+import { syncOfficialContent } from './services/officialContentService.js'
 
 const SHUTDOWN_TIMEOUT_MS = 10_000
+
+// Poradniki oficjalnego konta (ADR-027). Błąd nie blokuje startu: aplikacja działa bez nowych treści.
+try {
+  const guides = await syncOfficialContent()
+  logger.info({ guides }, 'Zsynchronizowano poradniki Secret Goals')
+} catch (err) {
+  logger.error({ err }, 'Nie udało się zsynchronizować poradników Secret Goals')
+}
 
 const server = app.listen(config.port, () => {
   logger.info({ port: config.port }, 'Serwer Express uruchomiony')

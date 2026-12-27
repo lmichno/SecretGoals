@@ -218,7 +218,9 @@ test.describe('US04 – Społeczność: feed, wsparcie i komentarze', () => {
     await expect(reloadedCard.getByLabel('Liczba wsparć: 0')).toBeVisible()
   })
 
-  test('filtry feedu i stan pusty (Podobne cele bez celów oraz Poradniki)', async ({ page }) => {
+  test('filtry feedu: pusty stan „Podobne cele” i powrót do wszystkich wpisów', async ({
+    page,
+  }) => {
     const creds = createTestCredentials('us04-filters')
     await registerViaUi(page, creds)
     await navigateToSection(page, 'Społeczność')
@@ -228,10 +230,6 @@ test.describe('US04 – Społeczność: feed, wsparcie i komentarze', () => {
     await expect(page.getByRole('heading', { name: 'Nic tu jeszcze nie ma' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Pokaż wszystkie wpisy' })).toBeVisible()
 
-    // W bazie E2E nie ma poradników zespołu — filtr „Poradniki” jest deterministycznie pusty
-    await selectFeedFilter(page, 'Poradniki')
-    await expect(page.getByRole('heading', { name: 'Brak poradników' })).toBeVisible()
-
     // Powrót przyciskiem „Pokaż wszystkie wpisy” przełącza na „Dla Ciebie”
     await page.getByRole('button', { name: 'Pokaż wszystkie wpisy' }).click()
     const tablist = page.locator('[role="tablist"][aria-label="Filtr feedu"]:visible')
@@ -239,5 +237,41 @@ test.describe('US04 – Społeczność: feed, wsparcie i komentarze', () => {
       'aria-selected',
       'true'
     )
+  })
+
+  test('poradniki oficjalnego konta: rolka, zdjęcie i rozwijany opis', async ({ page }) => {
+    const creds = createTestCredentials('us04-guides')
+    await registerViaUi(page, creds)
+    await navigateToSection(page, 'Społeczność')
+    const guidesLoaded = page.waitForResponse((res) => res.url().includes('filter=guides'))
+    await selectFeedFilter(page, 'Poradniki')
+    await guidesLoaded
+
+    const reel = page.locator('article', { hasText: 'Głód nikotynowy: przeczekaj 10 minut' })
+    // Lista „Dla Ciebie” znika dopiero po animacji zmiany filtra
+    await expect(async () => {
+      await reel.scrollIntoViewIfNeeded({ timeout: 1000 })
+    }).toPass()
+    await expect(reel.getByText('Secret Goals', { exact: true })).toBeVisible()
+    await expect(reel.getByText('Oficjalne konto', { exact: true })).toBeAttached()
+    await expect(reel.getByText(/wideo AI/)).toBeVisible()
+
+    // Testy działają z ograniczonym ruchem, więc rolka czeka na dotknięcie
+    await reel.getByRole('button', { name: 'Odtwórz rolkę' }).click()
+    await expect(reel.getByRole('button', { name: 'Wstrzymaj rolkę' })).toBeVisible()
+    await reel.getByRole('button', { name: 'Wstrzymaj rolkę' }).click()
+    await expect(reel.getByRole('button', { name: 'Odtwórz rolkę' })).toBeVisible()
+
+    await reel.getByRole('button', { name: 'Czytaj dalej' }).click()
+    await expect(reel.getByRole('button', { name: 'Zwiń' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    )
+
+    const photo = page.getByRole('img', { name: /Kuchnia rano/ })
+    await photo.scrollIntoViewIfNeeded()
+    await expect
+      .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0)
   })
 })

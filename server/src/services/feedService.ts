@@ -40,6 +40,15 @@ export interface PublicGoalStats {
   thisWeekCount: number | null
 }
 
+/** Zdjęcie albo rolka poradnika (ADR-027) */
+export interface PostMediaDto {
+  kind: 'image' | 'video'
+  url: string
+  posterUrl: string | null
+  alt: string
+  credit: string | null
+}
+
 /** Wpis w feedzie i w GET /api/posts/:id. Bez e-maila i id autora (ADR-007). */
 export interface PostDto {
   id: string
@@ -47,7 +56,8 @@ export interface PostDto {
   milestone: MilestoneKey | null
   content: string | null
   createdAt: Date
-  author: { alias: string }
+  /** isOfficial = konto Secret Goals (ADR-027) */
+  author: { alias: string; isOfficial: boolean }
   isMine: boolean
   goal: {
     id: string
@@ -59,6 +69,9 @@ export interface PostDto {
     stats: PublicGoalStats
   } | null
   entry: { day: Day; kind: EntryKind; value: number } | null
+  /** Kategoria poradnika; kategoria celu jest w goal.category */
+  category: GoalCategory | null
+  media: PostMediaDto | null
   supportCount: number
   commentCount: number
   supportedByMe: boolean
@@ -72,7 +85,9 @@ function postSelect(userId: string) {
     content: true,
     createdAt: true,
     authorId: true,
-    author: { select: { alias: true } },
+    author: { select: { alias: true, role: true } },
+    category: true,
+    media: { select: { kind: true, url: true, posterUrl: true, alt: true, credit: true } },
     goal: { select: goalSelect },
     progressEntry: { select: { day: true, kind: true, value: true } },
     supports: { where: { userId }, select: { userId: true } },
@@ -97,7 +112,7 @@ async function toDtos(userId: string, rows: PostRow[]): Promise<PostDto[]> {
       milestone: row.milestone as MilestoneKey | null,
       content: row.content,
       createdAt: row.createdAt,
-      author: { alias: row.author.alias },
+      author: { alias: row.author.alias, isOfficial: row.author.role === 'team' },
       isMine: row.authorId === userId,
       goal: goal
         ? {
@@ -123,6 +138,8 @@ async function toDtos(userId: string, rows: PostRow[]): Promise<PostDto[]> {
             value: row.progressEntry.value,
           }
         : null,
+      category: row.category as GoalCategory | null,
+      media: row.media ? { ...row.media, kind: row.media.kind as PostMediaDto['kind'] } : null,
       supportCount: row._count.supports,
       commentCount: row._count.comments,
       supportedByMe: row.supports.length > 0,

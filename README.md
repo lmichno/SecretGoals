@@ -201,6 +201,7 @@ Błędy mają kształt `{ "error": "...", "fields": { "email": "..." } }` (ADR-0
   [docs/ADR.md](docs/ADR.md).
 - Rejestrowanie zdarzeń (przepływ logów, tabela zdarzeń, zasady RODO, retencja i przykładowe
   zapytania w Grafanie) opisuje [docs/logging.md](docs/logging.md).
+- Dodawanie poradników, zdjęć i rolek oficjalnego konta opisuje [docs/poradniki.md](docs/poradniki.md).
 
 ## Prototyp UI
 
