@@ -18,9 +18,9 @@ export async function createGoal(
 /** Poradnik konta zespołu (ADR-011), tworzony bezpośrednio w bazie */
 export async function createGuide(content = 'Jak przetrwać pierwszy tydzień') {
   const team = await prisma.user.upsert({
-    where: { alias: 'ZespolSecretGoals' },
+    where: { alias: 'Secret Goals' },
     update: {},
-    create: { alias: 'ZespolSecretGoals', role: 'team' },
+    create: { alias: 'Secret Goals', role: 'team' },
   })
   const post = await prisma.post.create({ data: { type: 'guide', authorId: team.id, content } })
   return post.id
