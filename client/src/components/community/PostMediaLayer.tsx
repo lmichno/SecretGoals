@@ -12,6 +12,13 @@ interface PostMediaLayerProps {
 }
 
 /**
+ * Obraz ma zawsze pełną szerokość karty i zaczyna się od góry, więc napisy w rolce nie tracą boków.
+ * Gdy karta jest wyższa niż 9:16 (telefony), dół obrazu przechodzi w tło pod opisem.
+ */
+const MEDIA_CLASS =
+  'absolute inset-x-0 top-0 aspect-[9/16] w-full object-cover mask-b-from-75% mask-b-to-100%'
+
+/**
  * Rolka gra tylko na aktywnym slajdzie, w pętli i bez dźwięku (pliki nie mają ścieżki audio).
  * Dotknięcie pauzuje. Przy ograniczonym ruchu nie startuje sama (WCAG 2.2.2).
  */
@@ -55,7 +62,7 @@ function ReelPlayer({ media, isActive }: { media: PostMedia; isActive: boolean }
         playsInline
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        className="absolute inset-0 size-full object-cover"
+        className={MEDIA_CLASS}
       />
       <button
         type="button"
@@ -85,7 +92,7 @@ export function PostMediaLayer({ media, isActive, dimmed }: PostMediaLayerProps)
           alt={media.alt}
           loading="lazy"
           decoding="async"
-          className="size-full object-cover"
+          className={MEDIA_CLASS}
         />
       )}
       <div
