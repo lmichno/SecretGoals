@@ -168,6 +168,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [loggingOut])
 
+  const setAlias = useCallback((alias: string) => {
+    setUser((prev) => (prev ? { ...prev, alias } : prev))
+  }, [])
+
   const value: AuthContextValue = {
     user,
     loading,
@@ -178,6 +182,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     login,
     register,
     logout,
+    setAlias,
     retrySessionCheck,
     clearError,
   }

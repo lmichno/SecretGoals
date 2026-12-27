@@ -15,17 +15,21 @@ generator client {
 }
 
 model User {
-  id           String   @id @default(uuid())
+  id             String   @id @default(uuid())
   /// Tylko do logowania. Nigdy nie zwracamy go innym użytkownikom (ADR-007).
-  email        String?  @unique
+  email          String?  @unique
   /// Hash bcrypt. Pusty dla kont założonych przez Google/Facebook (ADR-016).
-  passwordHash String?
+  passwordHash   String?
   /// Publiczny, generowany przez serwer, np. "CichyLis42".
-  alias        String   @unique
+  alias          String   @unique
   /// "user" | "team" (konto zespołu może dodawać poradniki)
-  role         String   @default("user")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role           String   @default("user")
+  /// Ustawienie z profilu: false chowa moje kamienie milowe przed innymi w feedzie (ADR-025)
+  showMilestones Boolean  @default(true)
+  /// Ustawienie z profilu: true wyklucza moje wpisy z filtra „Podobne cele” u innych (ADR-025)
+  hideInSimilar  Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   authAccounts AuthAccount[]
   goals        Goal[]

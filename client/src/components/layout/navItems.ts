@@ -6,13 +6,15 @@ export interface NavItem {
   icon: LucideIcon
   /** Ekran jeszcze niezrobiony (US04+): pozycja widoczna jak w makiecie, ale nieaktywna. */
   disabled?: boolean
+  /** Tylko dolna nawigacja: na desktopie do profilu prowadzi karta z aliasem na dole paska. */
+  mobileOnly?: boolean
 }
 
 /** Główna nawigacja: pasek boczny (desktop) i dolna nawigacja (mobile). */
 export const NAV_ITEMS: NavItem[] = [
   { to: '/cele', label: 'Cele', icon: Target },
   { to: '/spolecznosc', label: 'Społeczność', icon: Users },
-  { to: '/profil', label: 'Profil', icon: User },
+  { to: '/profil', label: 'Profil', icon: User, mobileOnly: true },
 ]
 
 export const DISABLED_NAV_HINT = 'Dostępne wkrótce'
