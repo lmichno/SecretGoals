@@ -109,6 +109,10 @@ model Post {
   /// Próg dla postu "milestone": np. "streak_21", "amount_50", "weeks_4", "completed" (ADR-019)
   milestone       String?
   content         String?
+  /// Stały klucz poradnika z src/content/guides.ts; null dla pozostałych wpisów (ADR-025)
+  slug            String?  @unique
+  /// Kategoria poradnika (jak Goal.category); null = poradnik ogólny albo inny typ wpisu
+  category        String?
   createdAt       DateTime @default(now())
 
   author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
@@ -116,9 +120,26 @@ model Post {
   progressEntry ProgressEntry? @relation(fields: [progressEntryId], references: [id], onDelete: Cascade)
   comments      Comment[]
   supports      Support[]
+  media         PostMedia?
 
   @@index([createdAt])
   @@index([type, createdAt])
+}
+
+/// Zdjęcie albo rolka wpisu (ADR-025). Pliki serwuje frontend z /media/guides.
+model PostMedia {
+  postId    String  @id
+  /// "image" | "video"
+  kind      String
+  url       String
+  /// Plakat rolki; null dla zdjęcia
+  posterUrl String?
+  /// Opis dla czytników ekranu
+  alt       String
+  /// Pochodzenie materiału pokazywane przy wpisie, np. "obraz AI"
+  credit    String?
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
 }
 
 model Comment {
