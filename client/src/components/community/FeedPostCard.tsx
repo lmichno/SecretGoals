@@ -44,12 +44,20 @@ export function FeedPostCard({
     <article
       data-post-id={post.id}
       aria-label={`Wpis: ${presentation.title}`}
-      className="relative h-full w-full shrink-0 snap-start lg:flex lg:items-end lg:justify-center lg:gap-4 lg:px-[clamp(16px,4vw,48px)] lg:py-8"
+      // snap-always: nawet mocny gest zatrzymuje się na następnym wpisie, a nie kilka dalej
+      className={cn(
+        'relative h-full w-full shrink-0 snap-start snap-always lg:flex lg:items-end lg:justify-center lg:gap-4 lg:px-[clamp(16px,4vw,48px)] lg:py-8',
+        // Bardzo wysokie okno: karta 640×1138 (9:16) zostaje na środku. cqh to wysokość feedu.
+        media && 'lg:py-[max(2rem,calc((100cqh-1138px)/2))]'
+      )}
     >
       <div
         className={cn(
-          'relative h-full w-full overflow-hidden lg:max-w-[480px] lg:rounded-sheet',
-          presentation.bgClass
+          'relative h-full w-full overflow-hidden lg:rounded-sheet',
+          // Karta ze zdjęciem lub rolką trzyma proporcje 9:16, żeby nie ucinać boków
+          media
+            ? 'bg-bg lg:w-[calc((100cqh-4rem)*9/16)] lg:max-w-[640px]'
+            : cn('lg:max-w-[480px]', presentation.bgClass)
         )}
       >
         {media && <PostMediaLayer media={media} isActive={isActive} dimmed={expanded} />}
