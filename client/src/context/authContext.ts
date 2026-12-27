@@ -12,6 +12,8 @@ export interface AuthContextValue {
   login: (credentials: LoginInput) => Promise<AuthUser>
   register: (credentials: RegisterInput) => Promise<AuthUser>
   logout: () => Promise<void>
+  /** Podmienia alias zalogowanego po zmianie w profilu (pasek boczny, nagłówek). */
+  setAlias: (alias: string) => void
   retrySessionCheck: () => Promise<void>
   clearError: () => void
 }

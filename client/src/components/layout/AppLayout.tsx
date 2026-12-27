@@ -54,34 +54,35 @@ export function AppLayout() {
           Secret Goals
         </span>
         <nav aria-label="Główna nawigacja" className="flex flex-col gap-1">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, disabled }) =>
-            disabled ? (
-              <span
-                key={to}
-                aria-disabled="true"
-                title={DISABLED_NAV_HINT}
-                className="flex h-11 cursor-not-allowed items-center gap-3 rounded-chip px-3 text-body font-medium text-text-secondary opacity-50"
-              >
-                <Icon size={20} aria-hidden="true" />
-                <span>{label}</span>
-              </span>
-            ) : (
-              <NavLink
-                key={to}
-                to={to}
-                className={({ isActive }) =>
-                  cn(
-                    'flex h-11 items-center gap-3 rounded-chip px-3 text-body no-underline',
-                    isActive
-                      ? 'bg-accent-subtle font-semibold text-accent hover:text-accent'
-                      : 'font-medium text-text-secondary hover:text-text'
-                  )
-                }
-              >
-                <Icon size={20} aria-hidden="true" />
-                <span>{label}</span>
-              </NavLink>
-            )
+          {NAV_ITEMS.filter((item) => !item.mobileOnly).map(
+            ({ to, label, icon: Icon, disabled }) =>
+              disabled ? (
+                <span
+                  key={to}
+                  aria-disabled="true"
+                  title={DISABLED_NAV_HINT}
+                  className="flex h-11 cursor-not-allowed items-center gap-3 rounded-chip px-3 text-body font-medium text-text-secondary opacity-50"
+                >
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{label}</span>
+                </span>
+              ) : (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex h-11 items-center gap-3 rounded-chip px-3 text-body no-underline',
+                      isActive
+                        ? 'bg-accent-subtle font-semibold text-accent hover:text-accent'
+                        : 'font-medium text-text-secondary hover:text-text'
+                    )
+                  }
+                >
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{label}</span>
+                </NavLink>
+              )
           )}
         </nav>
 
@@ -115,13 +116,31 @@ export function AppLayout() {
           </div>
         )}
 
-        <div className="mt-auto flex items-center gap-2.5 rounded-control bg-surface p-3">
-          <Avatar alias={user.alias} className="size-9 rounded-chip" />
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-ui font-semibold">{user.alias}</span>
-            <span className="text-caption text-muted">alias anonimowy</span>
-          </div>
-        </div>
+        <nav aria-label="Konto" className="mt-auto">
+          <NavLink
+            to="/profil"
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-2.5 rounded-control border p-3 text-text no-underline transition-colors hover:text-text',
+                isActive
+                  ? 'border-transparent bg-accent-subtle'
+                  : 'border-border bg-surface hover:border-border-strong'
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Avatar alias={user.alias} className="size-9 rounded-chip" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-ui font-semibold">{user.alias}</span>
+                  <span className={cn('text-caption', isActive ? 'text-accent' : 'text-muted')}>
+                    Twój profil
+                  </span>
+                </span>
+              </>
+            )}
+          </NavLink>
+        </nav>
       </aside>
 
       <div
