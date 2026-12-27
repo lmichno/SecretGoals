@@ -73,7 +73,7 @@ function ReelPlayer({ media, isActive }: { media: PostMedia; isActive: boolean }
   )
 }
 
-/** Zdjęcie albo rolka na całą kartę wpisu, z przyciemnieniem pod tekstem (ADR-025). */
+/** Zdjęcie albo rolka na całą kartę wpisu, z przyciemnieniem pod tekstem (ADR-026). */
 export function PostMediaLayer({ media, isActive, dimmed }: PostMediaLayerProps) {
   return (
     <div className="absolute inset-0">

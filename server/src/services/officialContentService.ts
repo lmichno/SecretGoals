@@ -3,7 +3,7 @@ import prisma from '../prisma.js'
 
 /** Nazwa oficjalnego konta. Spacja sprawia, że nie da się jej wylosować ani pomylić z aliasem. */
 export const OFFICIAL_ALIAS = 'Secret Goals'
-/** Alias konta zespołu sprzed ADR-025 (seed) */
+/** Alias konta zespołu sprzed ADR-026 (seed) */
 const LEGACY_ALIAS = 'ZespolSecretGoals'
 
 export function guideMediaRow(guide: OfficialGuide) {
@@ -40,7 +40,7 @@ async function ensureOfficialAccount(): Promise<string> {
 }
 
 /**
- * Przenosi poradniki z src/content/guides.ts do bazy (ADR-025). Można uruchamiać wielokrotnie:
+ * Przenosi poradniki z src/content/guides.ts do bazy (ADR-026). Można uruchamiać wielokrotnie:
  * wpis rozpoznajemy po slug, więc poprawka treści nie kasuje komentarzy ani wsparć. Wpisu, który
  * zniknął z pliku, nie usuwamy.
  */

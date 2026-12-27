@@ -1,7 +1,7 @@
 # Poradniki oficjalnego konta Secret Goals
 
 Wszystkie poradniki publikuje konto `Secret Goals`. Nie da się na nie zalogować, treści dodajemy w
-kodzie (ADR-025 w [`ADR.md`](ADR.md)).
+kodzie (ADR-026 w [`ADR.md`](ADR.md)).
 
 ## Jak dodać poradnik
 

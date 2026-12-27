@@ -10,6 +10,7 @@ import feedRoutes from './routes/feed.js'
 import goalsRoutes from './routes/goals.js'
 import healthRoutes from './routes/health.js'
 import postsRoutes from './routes/posts.js'
+import profileRoutes from './routes/profile.js'
 
 const ALLOWED_ORIGINS = ['https://io.pamelo.pl', 'https://main.io.pamelo.pl']
 
@@ -44,6 +45,7 @@ export function createApp(customLogger?: pino.Logger) {
   instance.use('/api/goals', goalsRoutes)
   instance.use('/api/posts', postsRoutes)
   instance.use('/api/feed', feedRoutes)
+  instance.use('/api/profile', profileRoutes)
 
   instance.use('/api', notFoundHandler)
   instance.use(errorHandler)

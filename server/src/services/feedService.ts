@@ -15,6 +15,20 @@ export const visiblePostWhere = {
   OR: [{ type: 'guide', goalId: null }, { goal: { isPublic: true, status: { not: 'archived' } } }],
 } satisfies Prisma.PostWhereInput
 
+/**
+ * Kamienie milowe autora, który wyłączył je w ustawieniach profilu, widzi tylko on sam (ADR-025).
+ * Warunek dotyczy list w feedzie; wpis otwarty bezpośrednio po id działa bez zmian.
+ */
+function respectsMilestoneSetting(userId: string): Prisma.PostWhereInput {
+  return {
+    OR: [
+      { type: { not: 'milestone' } },
+      { authorId: userId },
+      { author: { showMilestones: true } },
+    ],
+  }
+}
+
 export type PostType = 'goal' | 'progress' | 'milestone' | 'guide'
 
 /** Statystyki celu, które widzą inni (bez dni do uzupełnienia itp.) */
@@ -26,7 +40,7 @@ export interface PublicGoalStats {
   thisWeekCount: number | null
 }
 
-/** Zdjęcie albo rolka poradnika (ADR-025) */
+/** Zdjęcie albo rolka poradnika (ADR-026) */
 export interface PostMediaDto {
   kind: 'image' | 'video'
   url: string
@@ -42,7 +56,7 @@ export interface PostDto {
   milestone: MilestoneKey | null
   content: string | null
   createdAt: Date
-  /** isOfficial = konto Secret Goals (ADR-025) */
+  /** isOfficial = konto Secret Goals (ADR-026) */
   author: { alias: string; isOfficial: boolean }
   isMine: boolean
   goal: {
@@ -153,7 +167,11 @@ async function filterWhere(
       })
       const categories = own.flatMap((g) => (g.category ? [g.category] : []))
       if (categories.length === 0) return null
-      return { authorId: { not: userId }, goal: { category: { in: categories } } }
+      return {
+        authorId: { not: userId },
+        author: { hideInSimilar: false },
+        goal: { category: { in: categories } },
+      }
     }
   }
 }
@@ -171,7 +189,9 @@ export async function getFeed(
     if (cursor) throw new HttpError(400, 'Nieprawidłowy kursor')
     return { items: [], nextCursor: null }
   }
-  const where: Prisma.PostWhereInput = { AND: [visiblePostWhere, extra] }
+  const where: Prisma.PostWhereInput = {
+    AND: [visiblePostWhere, respectsMilestoneSetting(userId), extra],
+  }
 
   if (cursor) {
     const exists = await prisma.post.count({ where: { AND: [where, { id: cursor }] } })

@@ -9,6 +9,17 @@ export const PASSWORD_MIN_LENGTH = 8
 // bcrypt bierze pod uwagę tylko pierwsze 72 bajty hasła
 const PASSWORD_MAX_BYTES = 72
 
+/** Reguły nowego hasła (rejestracja i zmiana w profilu); null, gdy hasło jest w porządku */
+export function passwordProblem(password: string): string | null {
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return `Hasło musi mieć co najmniej ${PASSWORD_MIN_LENGTH} znaków`
+  }
+  if (Buffer.byteLength(password, 'utf8') > PASSWORD_MAX_BYTES) {
+    return 'Hasło jest za długie (maksymalnie 72 znaki)'
+  }
+  return null
+}
+
 /**
  * Sprawdza e-mail i hasło z body (ADR-008, ADR-009). E-mail przycinamy i zamieniamy na małe
  * litery, hasła nie zmieniamy. Przy błędach rzuca 400 z polami do wyświetlenia pod formularzem.
@@ -31,11 +42,8 @@ export function parseCredentials(
   if (!password) {
     fields.password = 'Podaj hasło'
   } else if (options.checkPasswordRules) {
-    if (password.length < PASSWORD_MIN_LENGTH) {
-      fields.password = `Hasło musi mieć co najmniej ${PASSWORD_MIN_LENGTH} znaków`
-    } else if (Buffer.byteLength(password, 'utf8') > PASSWORD_MAX_BYTES) {
-      fields.password = 'Hasło jest za długie (maksymalnie 72 znaki)'
-    }
+    const problem = passwordProblem(password)
+    if (problem) fields.password = problem
   }
 
   if (Object.keys(fields).length > 0) {
