@@ -130,6 +130,7 @@ erDiagram
     User ||--o{ Post : "jest autorem"
     Goal |o--o{ Post : "jest tematem (goal, milestone)"
     ProgressEntry |o--o{ Post : "jest meldunkiem (progress)"
+    Post ||--o| PostMedia : "ma zdjęcie lub rolkę"
     Post ||--o{ Comment : "ma"
     User ||--o{ Comment : "pisze"
     Post ||--o{ Support : "otrzymuje"
@@ -188,7 +189,18 @@ erDiagram
         TEXT progressEntryId FK "NULL"
         TEXT milestone "NULL; próg, np. streak_21 (ADR-019)"
         TEXT content "NULL; poradnik, notatka albo tekst Pochwal się"
+        TEXT slug UK "NULL; stały klucz poradnika (ADR-025)"
+        TEXT category "NULL; kategoria poradnika"
         DATETIME createdAt
+    }
+
+    PostMedia {
+        TEXT postId PK, FK
+        TEXT kind "image lub video"
+        TEXT url
+        TEXT posterUrl "NULL; plakat rolki"
+        TEXT alt
+        TEXT credit "NULL; np. obraz AI"
     }
 
     Comment {
@@ -262,6 +274,5 @@ serwisie (ADR-009).
 
 ### 2.6 Możliwa rozbudowa
 
-Nowy rodzaj wpisu (np. rolka z wideo, ankieta) to nowa wartość `Post.type` i ewentualnie osobna
-tabela powiązana z `Post` (np. `PostMedia`), bez zmian w `Comment` i `Support` (ADR-011). Takich
-tabel jeszcze nie ma w schemacie, więc nie pokazujemy ich na diagramie.
+Nowy rodzaj wpisu (np. ankieta) to nowa wartość `Post.type` i ewentualnie osobna tabela powiązana z
+`Post`, tak jak `PostMedia` (ADR-025), bez zmian w `Comment` i `Support` (ADR-011).

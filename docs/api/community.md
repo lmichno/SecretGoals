@@ -47,7 +47,7 @@ Nieznany filtr daje `400 { "error": "Nieznany filtr feedu" }`.
   "milestone": "streak_7",
   "content": "Tydzień bez papierosa. Nie wierzyłem, że dam radę.",
   "createdAt": "2026-12-05T00:00:00.000Z",
-  "author": { "alias": "CichyLis42" },
+  "author": { "alias": "CichyLis42", "isOfficial": false },
   "isMine": false,
   "goal": {
     "id": "9a0f…",
@@ -65,6 +65,8 @@ Nieznany filtr daje `400 { "error": "Nieznany filtr feedu" }`.
     }
   },
   "entry": { "day": "2026-12-05", "kind": "done", "value": 1 },
+  "category": null,
+  "media": null,
   "supportCount": 3,
   "commentCount": 4,
   "supportedByMe": true
@@ -77,6 +79,12 @@ Nieznany filtr daje `400 { "error": "Nieznany filtr feedu" }`.
 - `goal.stats` to aktualny stan celu (ten sam co na ekranie celu), a nie stan z chwili wpisu.
   Znaczenie pól opisuje [`goals.md`](goals.md).
 - `entry` to wpis postępu, który utworzył post (dla `progress` i `milestone`), inaczej `null`.
+- `author.isOfficial`: `true` dla konta Secret Goals (ADR-025).
+- `category`: kategoria poradnika, `null` dla poradnika ogólnego i pozostałych typów (tam jest
+  `goal.category`).
+- `media`: zdjęcie albo rolka poradnika, inaczej `null`:
+  `{ "kind": "video", "url": "/media/guides/….mp4", "posterUrl": "/media/guides/….webp", "alt": "…", "credit": "wideo AI" }`.
+  Dla `kind: "image"` pole `posterUrl` jest `null`. `credit` też może być `null`.
 - `isMine: true` przy własnym wpisie: serce „Wspieram” nie jest wtedy dostępne.
 
 ## „Wspieram”
