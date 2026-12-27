@@ -46,7 +46,7 @@ const stepVariants: Variants = {
   exit: (direction: number) => ({ opacity: 0, x: -48 * direction, transition: exit('fast') }),
 }
 
-/** Pełnoekranowy kreator nowego celu (adres /cele/nowy, ADR-025). */
+/** Pełnoekranowy kreator nowego celu (adres /cele/nowy, ADR-026). */
 export function AddGoalWizard(props: AddGoalWizardProps) {
   return createPortal(
     <AnimatePresence>

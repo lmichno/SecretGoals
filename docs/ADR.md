@@ -44,7 +44,7 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-022 | Biblioteka animacji: Motion + canvas-confetti                     | Zaakceptowana | Tak       | Deweloperski      |
 | ADR-023 | Społeczność: feed, „Wspieram” i komentarze (US04)                 | Zaakceptowana | Tak       | Logiczny, Procesu |
 | ADR-024 | Obsługa błędów, Error Recovery i korelacja żądań                  | Zaakceptowana | Tak       | Procesu, Fizyczny |
-| ADR-025 | Pełnoekranowy kreator nowego celu                                 | Zaakceptowana | Tak       | Logiczny          |
+| ADR-026 | Pełnoekranowy kreator nowego celu                                 | Zaakceptowana | Tak       | Logiczny          |
 
 Wymagania, z których wynikają decyzje (widok „+1”, czyli przypadki użycia), są w
 [`docs/user-stories_and_use-case/user_stories.md`](user-stories_and_use-case/user_stories.md)
@@ -1263,7 +1263,7 @@ Grafana Faro. Mimo solidnych podstaw (`errorHandler` z ADR-006, transakcje z `FO
 
 ---
 
-## ADR-025: Pełnoekranowy kreator nowego celu
+## ADR-026: Pełnoekranowy kreator nowego celu
 
 **Status:** Zaakceptowana · **Data:** 2026-12-27
 
