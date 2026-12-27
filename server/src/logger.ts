@@ -36,6 +36,8 @@ export const REDACT_PATHS = [
   'req.body.email',
   '*.password',
   '*.passwordHash',
+  '*.currentPassword',
+  '*.newPassword',
   '*.email',
   '*.token',
   '*.cookie',
