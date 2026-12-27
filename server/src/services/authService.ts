@@ -6,10 +6,10 @@ import prisma from '../prisma.js'
 import { HttpError } from '../utils/httpError.js'
 import { generateUniqueAlias } from './aliasService.js'
 
-const BCRYPT_COST = 10
+export const BCRYPT_COST = 10
 
 /** Dane zalogowanego o sobie. Jedyne miejsce, w którym zwracamy e-mail (ADR-007). */
-const currentUserSelect = {
+export const currentUserSelect = {
   id: true,
   alias: true,
   email: true,
@@ -31,7 +31,7 @@ export interface RegisterInput extends Credentials {
   alias?: string
 }
 
-const ALIAS_TAKEN_ERROR = () =>
+export const ALIAS_TAKEN_ERROR = () =>
   new HttpError(409, 'Ten alias jest już zajęty', {
     alias: 'Ktoś właśnie zajął ten alias. Wylosuj inny.',
   })
@@ -130,6 +130,8 @@ export function verifyAuthToken(token: string): string | null {
   }
 }
 
-function isUniqueConstraintError(error: unknown): error is Prisma.PrismaClientKnownRequestError {
+export function isUniqueConstraintError(
+  error: unknown
+): error is Prisma.PrismaClientKnownRequestError {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
 }

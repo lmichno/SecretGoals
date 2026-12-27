@@ -59,11 +59,14 @@ export async function loginViaUi(page: Page, credentials: TestCredentials): Prom
 
 /**
  * Nawiguje do pozycji w widocznym pasku nawigacji (pasek boczny na desktopie / dolna nawigacja na mobile).
+ * Na desktopie do profilu prowadzi karta z aliasem („Twój profil”) w osobnym <nav aria-label="Konto">.
  */
 export async function navigateToSection(
   page: Page,
   section: 'Cele' | 'Społeczność' | 'Profil'
 ): Promise<void> {
-  const visibleNav = page.locator('nav[aria-label="Główna nawigacja"]:visible')
-  await visibleNav.getByRole('link', { name: section }).click()
+  const visibleNavs = page.locator(
+    'nav[aria-label="Główna nawigacja"]:visible, nav[aria-label="Konto"]:visible'
+  )
+  await visibleNavs.getByRole('link', { name: section }).click()
 }

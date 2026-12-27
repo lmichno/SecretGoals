@@ -44,6 +44,7 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-022 | Biblioteka animacji: Motion + canvas-confetti                     | Zaakceptowana | Tak       | Deweloperski      |
 | ADR-023 | Społeczność: feed, „Wspieram” i komentarze (US04)                 | Zaakceptowana | Tak       | Logiczny, Procesu |
 | ADR-024 | Obsługa błędów, Error Recovery i korelacja żądań                  | Zaakceptowana | Tak       | Procesu, Fizyczny |
+| ADR-025 | Profil: zmiana aliasu, statystyki, ustawienia i eksport danych      | Zaakceptowana | Tak       | Logiczny, Dane    |
 | ADR-026 | Pełnoekranowy kreator nowego celu                                 | Zaakceptowana | Tak       | Logiczny          |
 
 Wymagania, z których wynikają decyzje (widok „+1”, czyli przypadki użycia), są w
@@ -326,6 +327,7 @@ rozpoznawalny dla innych, ale musi móc zalogować się na swoje konto z dowolne
   generatora (słowa z naszych list), a zajęty odrzuca kodem 409. Użytkownik może wylosować nowy
   alias w profilu, ale nie wpisuje własnego, co zmniejsza ryzyko, że poda prawdziwe imię.
 - **Żaden endpoint poza `GET /api/auth/me` (dane zalogowanego o sobie) nie zwraca e-maila.**
+  Jedyny wyjątek to `GET /api/profile/export`, czyli kopia własnych danych (ADR-025).
   Serwisy zwracające dane innych użytkowników wybierają pola jawnie (`select: { id, alias }`),
   zamiast zwracać cały obiekt `User`.
 - Nie zbieramy imienia, nazwiska, zdjęcia, numeru telefonu ani lokalizacji, także przy logowaniu
@@ -1260,6 +1262,57 @@ Grafana Faro. Mimo solidnych podstaw (`errorHandler` z ADR-006, transakcje z `FO
 - (−) Nieudane żądanie `GET` przy niedostępnym backendzie (szybki błąd sieci albo `502`–`504`)
   zwróci błąd po ok. 1,4 s opóźnień retry (400 ms + 1000 ms) plus czas trzech prób. Przy wiszącym
   serwerze błąd pojawi się po timeoucie 15 s, bez ponawiania.
+
+---
+
+## ADR-025: Profil: zmiana aliasu, statystyki, ustawienia i eksport danych
+
+**Status:** Zaakceptowana · **Data:** 2026-12-27
+
+### Kontekst
+
+Strona profilu miała tylko alias i wylogowanie, a na desktopie prowadziły do niej dwa miejsca w
+pasku bocznym: pozycja „Profil” i karta z aliasem. Prototyp v2 zakłada zmianę aliasu, statystyki,
+mapę aktywności i ustawienia. Musieliśmy ustalić, jak zmieniać alias bez utraty anonimowości i
+które ustawienia mają sens przy obecnych funkcjach.
+
+### Decyzja
+
+- **Nawigacja:** na desktopie do profilu prowadzi tylko karta z aliasem na dole paska bocznego. Na
+  telefonie zostaje pozycja „Profil” w dolnej nawigacji, bo tam karty nie ma.
+- **Zmiana aliasu:** użytkownik losuje propozycje do skutku (`GET /api/auth/alias`) i zapisuje
+  wybraną (`PATCH /api/profile/alias`). Serwer przyjmuje tylko format z generatora (ADR-007), więc
+  nie da się wpisać imienia ani nazwy oficjalnego konta „Secret Goals”. Alias czytamy przez relację
+  z autorem, więc zmienia się też przy starych wpisach i komentarzach.
+- **Statystyki** (`GET /api/profile`): aktywne i ukończone cele, najdłuższa seria dni, otrzymane i
+  udzielone wsparcie oraz mapa aktywności z 5 tygodni. Liczymy je z historii przy odczycie, tymi
+  samymi funkcjami co ekran celu (ADR-019).
+- **Ustawienia** to dwie kolumny w `User`: `showMilestones` (wyłączone chowa moje kamienie milowe w
+  feedzie przed innymi) i `hideInSimilar` (włączone usuwa moje wpisy z filtra „Podobne cele” u
+  innych). Działają przy odczycie feedu, więc niczego nie usuwają i można je cofnąć.
+- **Hasło** (`POST /api/profile/password`) wymaga podania obecnego. Złe obecne hasło to `400` z
+  polem, bo `401` klient traktuje jako koniec sesji. Konta z Google nie mają hasła (`409`).
+- **Eksport** (`GET /api/profile/export`) zwraca JSON z własnymi danymi, bez hasha hasła i bez
+  treści innych osób.
+
+Kontrakt dla frontendu: [`docs/api/profile.md`](api/profile.md).
+
+### Rozważone alternatywy
+
+- **Własny tekst jako alias:** większa swoboda, ale wymaga filtra wulgaryzmów i listy zastrzeżonych
+  nazw, a użytkownik może podać prawdziwe imię. Możemy do tego wrócić.
+- **Usuwanie postów po wyłączeniu kamieni milowych:** prostszy feed, ale przepadają komentarze i
+  wsparcie.
+- **Przypomnienie o 20:00 z prototypu:** odłożone, bo aplikacja nie ma jeszcze powiadomień.
+
+### Konsekwencje
+
+- (+) Każda pozycja na ekranie działa; nie ma ustawień „na pokaz”.
+- (+) Prawo dostępu do danych (RODO) użytkownik realizuje sam, bez pisania e-maila.
+- (−) Zmiana hasła nie wylogowuje innych urządzeń: JWT jest bezstanowy i wygasa po 7 dniach
+  (ADR-008).
+- (−) Wyłączone kamienie milowe chowamy w feedzie, ale wpis otwarty bezpośrednio po id nadal działa.
+- (−) Usunięcie konta nadal wymaga e-maila do zespołu.
 
 ---
 

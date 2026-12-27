@@ -44,6 +44,9 @@ Logujemy wyłącznie ustaloną listę zdarzeń o jasnym celu diagnostycznym lub 
 | `auth.login.succeeded` | `info` | `userId`                       | kto i kiedy się logował (przydatne przy podejrzeniu przejęcia konta) |
 | `auth.login.failed`    | `warn` | `reason` (`invalid_password`, `user_not_found`, `no_password`) | wykrywanie prób zgadywania haseł (klient nadal dostaje ogólne 401) |
 | `auth.logout`          | `info` | `userId` (jeśli sesja ważna)   | domknięcie sesji użytkownika                               |
+| `profile.alias.changed` | `info` | `userId` | zmiana aliasu; bez starego i nowego aliasu, żeby nie łączyć tożsamości |
+| `profile.password.changed` | `info` | `userId` | zmiana hasła (przydatne przy podejrzeniu przejęcia konta) |
+| `profile.exported`     | `info` | `userId`                       | pobranie kopii danych                                      |
 | `goal.created`         | `info` | `userId`, `goalId`             | aktywność w aplikacji                                      |
 | `goal.updated`         | `info` | `userId`, `goalId`             | aktywność w aplikacji (zmiana terminu, zakończenie, archiwizacja) |
 | `goal.deleted`         | `info` | `userId`, `goalId`             | aktywność + ślad w razie zgłoszenia „zniknął mi cel”       |
