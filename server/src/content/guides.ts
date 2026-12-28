@@ -158,6 +158,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       'Jeśli pijesz codziennie i dużo, nie odstawiaj alkoholu z dnia na dzień bez rozmowy z lekarzem. Nagłe odstawienie bywa niebezpieczne.',
     ].join('\n'),
     publishedAt: '2026-12-20T16:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Szklanka wody z lodem i cytryną oraz miska precelków na stole, w tle lampa i kurtka na krześle.',
+      credit: AI_IMAGE,
+    },
   },
   {
     slug: 'mniej-scrollowania',
@@ -215,6 +220,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '4. Potem celuj w trzy miesiące podstawowych kosztów.',
     ].join('\n'),
     publishedAt: '2026-12-16T09:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Słoik z monetami na parapecie, za mokrą szybą świecą okna bloku.',
+      credit: AI_IMAGE,
+    },
   },
 
   // --- Sport ---
@@ -247,6 +257,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       'Przy chorobie serca lub długiej przerwie od ruchu zapytaj najpierw lekarza.',
     ].join('\n'),
     publishedAt: '2026-12-18T08:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Pusta alejka w parku w jesiennej mgle, między drzewami przebija się słońce.',
+      credit: AI_IMAGE,
+    },
   },
   {
     slug: 'pierwszy-miesiac-na-silowni',
@@ -274,6 +289,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       'Większość dorosłych potrzebuje co najmniej 7 godzin. Jeśli źle śpisz od miesięcy, porozmawiaj z lekarzem.',
     ].join('\n'),
     publishedAt: '2026-12-23T18:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Niepościelone łóżko rano, zasłona odsunięta do połowy i słońce na poduszce.',
+      credit: AI_IMAGE,
+    },
   },
   {
     slug: 'wiecej-warzyw-bez-diety',
@@ -286,6 +306,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '3. Mrożonki też się liczą.',
     ].join('\n'),
     publishedAt: '2026-12-18T17:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Blacha pieczonych marchewek, buraków, papryki i cebuli na kuchence.',
+      credit: AI_IMAGE,
+    },
   },
   {
     slug: 'ruch-przy-biurku',
@@ -298,6 +323,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       'WHO zaleca dorosłym 150–300 minut umiarkowanego ruchu w tygodniu. Każda minuta się liczy.',
     ].join('\n'),
     publishedAt: '2026-12-15T17:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Biurko przy oknie z laptopem i szklankami wody, obok odsunięte puste krzesło.',
+      credit: AI_IMAGE,
+    },
   },
 
   // --- Kariera i nauka ---
@@ -329,6 +359,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '4. Rób stare egzaminy na czas.',
     ].join('\n'),
     publishedAt: '2026-12-20T09:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Zamknięty zeszyt z ołówkiem, puste fiszki i kubek herbaty na biurku przy oknie.',
+      credit: AI_IMAGE,
+    },
   },
   {
     slug: 'szukanie-pracy',
@@ -372,6 +407,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '3. Nudną książkę odłóż po 50 stronach. Nie musisz jej kończyć.',
     ].join('\n'),
     publishedAt: '2026-12-19T17:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Zielony fotel wieczorem, na nim otwarta książka i koc, obok zapalona lampa.',
+      credit: AI_IMAGE,
+    },
   },
   {
     slug: 'jezyk-15-minut',
