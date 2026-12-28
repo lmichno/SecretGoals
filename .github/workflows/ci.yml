@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 on:
   pull_request:
@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# A new push cancels the previous PR run. Runs on main and tags are never cancelled,
+# because that could interrupt a deploy; all tags share one group, so prod deploys queue up.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-cd-${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check-and-test:
@@ -70,9 +72,17 @@ jobs:
       - name: Uruchom testy E2E Playwright
         run: npm run test:e2e
 
+  # PR: only checks that the images build. Main: also pushes them to GHCR.
+  # Tags skip this job, because prod deploys the images already built from main.
   docker-build:
     name: Build obrazów Docker
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUSH_IMAGES: ${{ github.ref == 'refs/heads/main' }}
 
     steps:
       - name: Pobierz repozytorium
@@ -81,18 +91,112 @@ jobs:
       - name: Ustaw Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Zbuduj obraz backendu (bez pusha)
+      - name: Zaloguj do GHCR
+        if: env.PUSH_IMAGES == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Zbuduj obraz backendu (push tylko z main)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./server
-          push: false
+          push: ${{ env.PUSH_IMAGES }}
           build-args: APP_VERSION=${{ github.sha }}
+          tags: ghcr.io/${{ github.repository_owner }}/secretgoals-backend:${{ github.sha }}
           cache-from: type=gha,scope=backend
+          cache-to: ${{ env.PUSH_IMAGES == 'true' && 'type=gha,mode=max,scope=backend' || '' }}
 
-      - name: Zbuduj obraz frontendu (bez pusha)
+      - name: Zbuduj obraz frontendu (push tylko z main)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./client
-          push: false
+          push: ${{ env.PUSH_IMAGES }}
           build-args: VITE_APP_VERSION=${{ github.sha }}
+          tags: ghcr.io/${{ github.repository_owner }}/secretgoals-frontend:${{ github.sha }}
           cache-from: type=gha,scope=frontend
+          cache-to: ${{ env.PUSH_IMAGES == 'true' && 'type=gha,mode=max,scope=frontend' || '' }}
+
+  deploy-main:
+    name: Deploy na main
+    if: github.ref == 'refs/heads/main'
+    needs: [check-and-test, docker-build]
+    runs-on: ubuntu-latest
+    environment: main
+
+    steps:
+      - name: Deploy
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REDIRECT_URI: ${{ secrets.GOOGLE_REDIRECT_URI }}
+          IMAGE_TAG: ${{ github.sha }}
+          TARGET: main
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          umask 077
+          printf 'IMAGE_TAG=%s\nJWT_SECRET=%s\nPOSTGRES_PASSWORD=%s\nNODE_ENV=production\n' \
+            "$IMAGE_TAG" "$JWT_SECRET" "$POSTGRES_PASSWORD" > app.env
+          # Google OAuth is optional (ADR-016): without all three secrets the backend runs without it.
+          if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ] && [ -n "$GOOGLE_REDIRECT_URI" ]; then
+            printf 'GOOGLE_CLIENT_ID=%s\nGOOGLE_CLIENT_SECRET=%s\nGOOGLE_REDIRECT_URI=%s\n' \
+              "$GOOGLE_CLIENT_ID" "$GOOGLE_CLIENT_SECRET" "$GOOGLE_REDIRECT_URI" >> app.env
+          fi
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/deploy -p 44400 deploy@pamelo.pl "$TARGET" < app.env
+
+  deploy-prod:
+    name: Deploy na prod
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check-and-test
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      # Prod only promotes images built from main (tag = commit SHA). A tag on any
+      # other commit (e.g. a merge into a release branch) has no images to pull.
+      - name: Pobierz repozytorium
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Sprawdź, czy tag jest na main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} wskazuje ${GITHUB_SHA}, którego nie ma na main. Taguj commity z main (README, sekcja Wdrożenia)."
+            exit 1
+          fi
+
+      - name: Deploy
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REDIRECT_URI: ${{ secrets.GOOGLE_REDIRECT_URI }}
+          IMAGE_TAG: ${{ github.sha }}
+          TARGET: prod
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          umask 077
+          printf 'IMAGE_TAG=%s\nJWT_SECRET=%s\nPOSTGRES_PASSWORD=%s\nNODE_ENV=production\n' \
+            "$IMAGE_TAG" "$JWT_SECRET" "$POSTGRES_PASSWORD" > app.env
+          # Google OAuth is optional (ADR-016): without all three secrets the backend runs without it.
+          if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ] && [ -n "$GOOGLE_REDIRECT_URI" ]; then
+            printf 'GOOGLE_CLIENT_ID=%s\nGOOGLE_CLIENT_SECRET=%s\nGOOGLE_REDIRECT_URI=%s\n' \
+              "$GOOGLE_CLIENT_ID" "$GOOGLE_CLIENT_SECRET" "$GOOGLE_REDIRECT_URI" >> app.env
+          fi
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/deploy -p 44400 deploy@pamelo.pl "$TARGET" < app.env
