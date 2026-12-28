@@ -170,6 +170,7 @@ Przed każdym commitem Husky uruchamia `lint-staged`, który na zmienionych plik
 
 ### Wdrożenia
 
+- Testy, budowanie obrazów i deploy to jeden workflow `CI/CD` (`.github/workflows/ci.yml`). Deploy na main i na prod rusza dopiero po zielonych testach.
 - Merge do `main` buduje obrazy w GHCR (tag = SHA commita) i wdraża je na `main.io.pamelo.pl` (środowisko testowe, za basic auth).
 - Produkcja (`io.pamelo.pl`): tag `vX.Y.Z` na commicie z `main`, który już przeszedł deploy na main. Prod nie buduje obrazów, tylko wdraża te z main, więc trafia na niego dokładnie to, co było testowane.
 
