@@ -54,6 +54,6 @@ GOOGLE_REDIRECT_URI=http://localhost:5173/api/auth/google/callback
 
 Na serwerze każde środowisko potrzebuje własnego `GOOGLE_REDIRECT_URI`
 (np. `https://io.pamelo.pl/api/auth/google/callback`). Żeby włączyć Google na VPS, trzeba przekazać te
-trzy zmienne do kontenera backendu (sekrety GitHuba w `deploy.yml` + konfiguracja w `vps-iac`).
+trzy zmienne do kontenera backendu (sekrety GitHuba w `ci.yml` + konfiguracja w `vps-iac`).
 Wyłączenie = usunięcie `GOOGLE_CLIENT_ID` lub `GOOGLE_CLIENT_SECRET` i restart backendu; przycisk
 zostaje, tylko pokazuje informację o niedostępności.
