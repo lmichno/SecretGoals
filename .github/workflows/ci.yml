@@ -9,11 +9,11 @@ on:
 permissions:
   contents: read
 
-# A new push cancels the previous PR run. Runs on main and tags are never cancelled,
-# because that could interrupt a deploy; all tags share one group, so prod deploys queue up.
+# A new push cancels the previous PR run. Every run on main and tags gets its own group:
+# deploys wait for manual approval, and a waiting run must not block tests of the next merge.
 concurrency:
-  group: ci-cd-${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-cd-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   check-and-test:
@@ -125,6 +125,9 @@ jobs:
     needs: [check-and-test, docker-build]
     runs-on: ubuntu-latest
     environment: main
+    concurrency:
+      group: deploy-main
+      cancel-in-progress: false
 
     steps:
       - name: Deploy
@@ -159,6 +162,9 @@ jobs:
     needs: check-and-test
     runs-on: ubuntu-latest
     environment: production
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
 
     steps:
       # Prod only promotes images built from main (tag = commit SHA). A tag on any
