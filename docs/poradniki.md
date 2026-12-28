@@ -35,7 +35,8 @@ Działa w Nano Banana (Gemini, Figma). Podmień tylko scenę, format 9:16:
 
 > Candid documentary photo, vertical 9:16. Scene: [konkretne miejsce i przedmioty w polskim
 > mieszkaniu lub mieście]. No people. Natural available light, muted realistic colours, slight film
-> grain, ordinary lived-in details, small imperfections. Lower third calm and dark enough for white
-> text. No text, no logos, no illustration, no 3D render.
+> grain, ordinary lived-in details, small imperfections. Lower third calm, dark and empty. No
+> lettering, no logos, no frames, no collage, no illustration, no 3D render.
 
-Sceny z ludźmi wychodziły jak rysunki, dlatego pokazujemy miejsca i przedmioty.
+Sceny z ludźmi wychodziły jak rysunki, dlatego pokazujemy miejsca i przedmioty. Nie piszemy w
+prompcie o miejscu na tekst, bo model potrafi dorysować napis.
