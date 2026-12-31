@@ -40,6 +40,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '4. Po dwóch tygodniach sprawdź, czy chcesz podnieść poprzeczkę.',
     ].join('\n'),
     publishedAt: '2026-12-27T08:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Buty do chodzenia i kurtka na wieszaku przy otwartych drzwiach mieszkania.',
+      credit: AI_IMAGE,
+    },
   },
   {
     slug: 'potkniecie-to-nie-zero',
@@ -68,6 +73,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '3. Trzymaj listę tam, gdzie ją zobaczysz, na przykład w opisie celu.',
     ].join('\n'),
     publishedAt: '2026-12-23T08:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Rozłożona mata do ćwiczeń przed kanapą, na której leżą rzucona kurtka i torba.',
+      credit: AI_IMAGE,
+    },
   },
   {
     slug: 'oddech-4-6',
@@ -96,6 +106,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '3. Prosty nawyk utrwali się szybciej niż złożony.',
     ].join('\n'),
     publishedAt: '2026-12-19T09:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Ścieżka wydeptana w trawie między blokami w pochmurny poranek.',
+      credit: AI_IMAGE,
+    },
   },
   {
     slug: 'gdy-potrzebujesz-wsparcia',
@@ -109,6 +124,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       'Gdy zagrożone jest życie lub zdrowie, dzwoń pod 112.',
     ].join('\n'),
     publishedAt: '2026-12-15T09:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Dwa kubki i koc na stoliku na balkonie o zmierzchu, w tle świecą okna bloków.',
+      credit: AI_IMAGE,
+    },
   },
 
   // --- Nałogi ---
@@ -174,6 +194,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '3. Przygotuj zamiennik: książkę, puzzle, prysznic, telefon do kogoś bliskiego.',
     ].join('\n'),
     publishedAt: '2026-12-17T17:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Telefon ekranem w dół i klucze w misce na szafce w przedpokoju.',
+      credit: AI_IMAGE,
+    },
   },
 
   // --- Finanse ---
@@ -274,6 +299,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '4. Zapisuj ciężary. Dokładaj dopiero, gdy technika jest pewna.',
     ].join('\n'),
     publishedAt: '2026-12-14T08:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Dwa lekkie hantle na podłodze siłowni przy ławce z przewieszonym ręcznikiem.',
+      credit: AI_IMAGE,
+    },
   },
 
   // --- Zdrowie ---
@@ -377,6 +407,11 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '4. Jeden dzień w tygodniu bez ofert.',
     ].join('\n'),
     publishedAt: '2026-12-16T17:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Teczka i złożony parasol na ławce przy mokrej ulicy, w tle nadjeżdża tramwaj.',
+      credit: AI_IMAGE,
+    },
   },
 
   // --- Inne ---
@@ -424,5 +459,10 @@ export const OFFICIAL_GUIDES: readonly OfficialGuide[] = [
       '3. 5 minut mówienia na głos, choćby do siebie. Opisz, co właśnie robisz.',
     ].join('\n'),
     publishedAt: '2026-12-17T08:00:00Z',
+    media: {
+      kind: 'image',
+      alt: 'Puste fiszki, kubek i słuchawki na kuchennym stole przy oknie.',
+      credit: AI_IMAGE,
+    },
   },
 ]
