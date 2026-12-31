@@ -195,6 +195,14 @@ describe('errorHandler (ADR-006, ADR-024)', () => {
     expect(log).toHaveBeenCalledWith({ err: error, requestId: 'req-500-abc' }, 'Nieobsłużony błąd')
   })
 
+  it('błąd z polem status, który nie pochodzi od Expressa, nadal daje 500', () => {
+    vi.spyOn(logger, 'error').mockImplementation(() => {})
+
+    const { res } = handle(Object.assign(new Error('zewnętrzne API'), { status: 404 }))
+
+    expect(res.status).toHaveBeenCalledWith(500)
+  })
+
   it('gdy nagłówki już wysłano, oddaje błąd dalej do Expressa', () => {
     const error = new HttpError(400, 'x')
 

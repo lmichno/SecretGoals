@@ -12,6 +12,7 @@ import {
   isGoalType,
   type GoalType,
 } from '../domain/goalRules.js'
+import { roundToGrosze } from '../domain/goalStats.js'
 import type { CreateGoalInput } from '../services/goalsService.js'
 import { HttpError } from './httpError.js'
 
@@ -23,11 +24,12 @@ function parseTargetValue(type: GoalType, value: unknown): number | null | strin
   if (type === 'daily_streak') return null
 
   if (type === 'amount') {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    // Próg po zaokrągleniu: 0,004 zł dałoby cel 0 zł
+    if (typeof value !== 'number' || !Number.isFinite(value) || roundToGrosze(value) <= 0) {
       return 'Podaj kwotę większą od zera'
     }
     if (value > GOAL_AMOUNT_MAX) return 'Kwota może wynosić najwyżej 10 000 000 zł'
-    return Math.round(value * 100) / 100
+    return roundToGrosze(value)
   }
 
   if (

@@ -66,6 +66,9 @@ jobs:
       - name: Uruchom testy backendu z pokryciem
         run: npm run test:coverage --prefix server
 
+      - name: Uruchom fuzzing backendu
+        run: npm run fuzz
+
       - name: Zainstaluj Chromium dla Playwrighta
         run: npx playwright install --with-deps chromium
 

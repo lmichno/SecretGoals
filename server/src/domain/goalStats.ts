@@ -47,6 +47,11 @@ export function toGrosze(zl: number): number {
   return Math.round(zl * 100)
 }
 
+/** Kwota w złotych zaokrąglona do pełnych groszy */
+export function roundToGrosze(zl: number): number {
+  return toGrosze(zl) / 100
+}
+
 export function sumGrosze(entries: StatsEntry[]): number {
   return entries.reduce((sum, e) => (e.kind === 'deposit' ? sum + toGrosze(e.value) : sum), 0)
 }

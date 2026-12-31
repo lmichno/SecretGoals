@@ -99,6 +99,12 @@ describe('parseGoalInput (US02)', () => {
     })
   })
 
+  it('kwota poniżej grosza jest odrzucana, bo po zaokrągleniu dałaby cel 0 zł', () => {
+    expect(fieldErrors({ title: 'x', type: 'amount', targetValue: 0.004 })).toEqual({
+      targetValue: 'Podaj kwotę większą od zera',
+    })
+  })
+
   it('termin: dziś i dokładnie za 5 lat przechodzą', () => {
     expect(date('2026-11-29')).toEqual(new Date('2026-11-29T00:00:00Z'))
     expect(date('2031-11-29')).toEqual(new Date('2031-11-29T00:00:00Z'))

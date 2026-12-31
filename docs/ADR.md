@@ -47,6 +47,7 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-025 | Profil: zmiana aliasu, statystyki, ustawienia i eksport danych      | Zaakceptowana | Tak       | Logiczny, Dane    |
 | ADR-026 | Pełnoekranowy kreator nowego celu                                 | Zaakceptowana | Tak       | Logiczny          |
 | ADR-027 | Oficjalne konto Secret Goals, poradniki i media                   | Zaakceptowana | Tak       | Logiczny, Fizyczny |
+| ADR-028 | Fuzzing backendu: fast-check w procesie testu                     | Zaakceptowana | Tak       | Deweloperski      |
 
 Wymagania, z których wynikają decyzje (widok „+1”, czyli przypadki użycia), są w
 [`docs/user-stories_and_use-case/user_stories.md`](user-stories_and_use-case/user_stories.md)
@@ -1417,6 +1418,44 @@ dodawanie kolejnych. Nikt nie musi się na to konto logować, a panelu administr
 - (+) Nowy poradnik to zwykły pull request z historią zmian i przeglądem treści.
 - (−) Publikacja wymaga wdrożenia, a media powiększają repozytorium (dziś ok. 11 MB).
 - (−) Usunięcie poradnika z pliku nie usuwa go z bazy, trzeba to zrobić osobno.
+
+---
+
+## ADR-028: Fuzzing backendu: fast-check w procesie testu
+
+**Status:** Zaakceptowana · **Data:** 2026-12-31
+
+### Kontekst
+
+Zwykłe testy sprawdzają przypadki, które sami wymyśliliśmy. Chcemy też wiedzieć, jak backend
+zachowuje się przy losowych i uszkodzonych danych, i mieć tę kontrolę przy każdym pull requeście.
+
+### Decyzja
+
+- Dane losuje biblioteka **fast-check**, a testy uruchamia Vitest z osobną konfiguracją
+  (`npm run fuzz`, pliki w `server/fuzz/`) i osobną bazą `secretgoals_fuzz`.
+- Serwer HTTP startuje w procesie testu na losowym porcie. Fuzzera nie da się skierować na VPS.
+- Endpointy czytamy z routerów Expressa, a dla każdej odpowiedzi sprawdzamy stałe własności: brak
+  5xx, format błędu z ADR-006, brak wycieków danych i brak dostępu bez sesji.
+- W CI ziarno jest stałe. Nowych danych szukamy ręcznie przez `FUZZ_SEED=random`.
+- Znak NUL odrzuca jeden middleware dla całego `/api`, a błędy, którymi Express odrzuca żądanie,
+  `errorHandler` zwraca jako 4xx (400, 415) zamiast 500.
+
+### Rozważone alternatywy
+
+- **Schemathesis, RESTler:** generują żądania ze specyfikacji OpenAPI, której nie mamy.
+- **Jazzer.js:** dobiera dane według pokrycia kodu, ale jest przeznaczony głównie dla pojedynczych
+  funkcji i dodaje osobne narzędzie do uruchamiania.
+- **OWASP ZAP na działającym serwerze:** CrowdSec mógłby zablokować nasz adres, a błędy wywołałyby
+  alerty.
+
+### Konsekwencje
+
+- (+) Pierwszy przebieg znalazł 7 błędów, w tym zapis celu z kwotą 0 zł
+  ([wyniki](testy/FUZZING.md)).
+- (+) Nowy endpoint jest sprawdzany bez dopisywania testu.
+- (−) CI trwa około minuty dłużej.
+- (−) Stałe ziarno oznacza, że CI pilnuje znanych rodzajów błędów, a nie szuka nowych.
 
 ---
 

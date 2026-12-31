@@ -5,6 +5,7 @@ import type pino from 'pino'
 import { createHttpLogger, httpLogger } from './logger.js'
 import { metricsMiddleware, registry } from './metrics.js'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'
+import { rejectNullBytes } from './middleware/rejectNullBytes.js'
 import authRoutes from './routes/auth.js'
 import feedRoutes from './routes/feed.js'
 import goalsRoutes from './routes/goals.js'
@@ -39,6 +40,7 @@ export function createApp(customLogger?: pino.Logger) {
   )
   instance.use(express.json())
   instance.use(cookieParser())
+  instance.use('/api', rejectNullBytes)
 
   instance.use('/api/health', healthRoutes)
   instance.use('/api/auth', authRoutes)
