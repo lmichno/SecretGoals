@@ -81,6 +81,10 @@ dowolnym narzędziu Tailwinda: `bg-*`, `text-*`, `border-*`, `outline-*`, `fill-
 | `post-checkin`   | `#2B2238` | tło wpisu „Meldunek”                                                 |
 | `post-goal`      | `#33261B` | tło wpisu „Nowy cel”                                                 |
 
+Na tle „Kamień milowy” rysujemy górski krajobraz (`MilestoneBackdrop`). Odcień zależy od kategorii
+celu, a układ szczytów od id wpisu, więc ten sam wpis wygląda zawsze tak samo. Jasność jest wspólna
+dla wszystkich kategorii, żeby tekst był wszędzie tak samo czytelny.
+
 Na kolorowych kartach feedu elementy nakładane mają półprzezroczyste tła: etykieta
 `bg-black/30` nie działa (brak `black`), więc używamy `bg-bg/40`, przyciski akcji `bg-bg/35`,
 awatar `bg-text/15`, tor paska `bg-text/15`, wypełnienie paska `bg-text`.

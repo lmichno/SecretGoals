@@ -5,6 +5,7 @@ import type { FeedPost } from '../../api/community'
 import { enter } from '../../lib/motion'
 import { getPostCardPresentation } from '../../utils/communityFormat'
 import { AnimatedNumber, Avatar, Badge, cn } from '../ui'
+import { MilestoneBackdrop } from './MilestoneBackdrop'
 import { PostMediaLayer } from './PostMediaLayer'
 
 interface FeedPostCardProps {
@@ -61,6 +62,9 @@ export function FeedPostCard({
         )}
       >
         {media && <PostMediaLayer media={media} isActive={isActive} dimmed={expanded} />}
+        {post.type === 'milestone' && (
+          <MilestoneBackdrop seed={post.id} category={post.goal?.category ?? null} />
+        )}
         <div
           className={cn(
             'scrollbar-none relative flex h-full w-full flex-col overflow-y-auto px-5 pt-28 pb-7 lg:px-8 lg:py-10',
