@@ -1,6 +1,6 @@
 # Plan testów SecretGoals
 
-Autorzy: Łukasz Michno, Aleksandra Nowak · wersja 2.2 z 06.12.2026
+Autorzy: Łukasz Michno, Aleksandra Nowak · wersja 2.3 z 31.12.2026
 
 Dokument opisuje, jak testujemy aplikację na czterech poziomach: jednostkowym, komponentowym
 (integracyjnym API), wydajnościowym i akceptacyjnym (UAT przez interfejs). Dla każdego poziomu
@@ -34,10 +34,12 @@ bezpieczeństwo poza tym, co wynika z kryteriów US01 (np. pentesty), dostępno�
 | Komponentowe (integracyjne API) | endpoint przez wszystkie warstwy: trasa, kontroler, serwis, Prisma, SQLite | Vitest + Supertest, baza `test.db` | `server/test/*.test.ts` | zrobione: 102 testy (US01, US02, US03, health; łącznie 235 testów z jednostkowymi) |
 | Wydajnościowe | czas odpowiedzi, odsetek błędów i skalowanie z rozmiarem danych pod obciążeniem | k6 (ADR-021) | `server/perf/` | zrobione: 7 scenariuszy – 6 zaliczonych, 1 świadomie niezaliczony dla logowania ([wyniki](WYNIKI_WYDAJNOSCI.md), [snapshot](snapshots/perf-summary.json)) |
 | Akceptacyjne (UAT przez UI) | pełny scenariusz biznesowy, kryteria akceptacji US01–US03 oraz animacje i nagrody w przeglądarce (telefon i komputer) | Playwright (ADR-021) + sesja z osobami spoza zespołu | `e2e/` | automatyczne zrobione: 29 scenariuszy × 2 rozdzielczości = 58 testów (`reducedMotion: 'reduce'` domyślnie, `animacje.spec.ts` i `test:e2e:demo` z pełnymi animacjami; [wyniki](WYNIKI_UAT.md), [snapshot](snapshots/uat-results.txt)); sesja ręczna zaplanowana |
+| Fuzzing | zachowanie backendu przy losowych i niepoprawnych danych | Vitest + fast-check (ADR-028) | `server/fuzz/` | zrobione 31.12.2026: 8 325 żądań do 30 endpointów, znalezione i poprawione 7 błędów ([wyniki](FUZZING.md)) |
 
 Uruchamianie:
 - w `server/`: `npm test` (wszystko – 235 testów), `npm run test:unit`, `npm run test:api`, `npm run test:coverage` (z raportem pokrycia w `server/coverage/`),
 - w katalogu głównym (wymaga jednorazowego `npx playwright install chromium`, na Linuxie `npx playwright install --with-deps chromium`): `npm run test:e2e` (Playwright na `mobile` i `desktop`), `npm run test:e2e:mobile`, `npm run test:e2e:desktop`, `npm run test:e2e:ui`, `npm run test:e2e:demo` (pokaz z pełnymi animacjami),
+- w katalogu głównym: `npm run fuzz` (fuzzing, opcje w [FUZZING.md](FUZZING.md#4-uruchamianie)),
 - w katalogu głównym (wymaga lokalnej instalacji `k6` – instrukcja dla Windows, macOS i Linuxa w [WYNIKI_WYDAJNOSCI.md](WYNIKI_WYDAJNOSCI.md#5-jak-odtworzyć-pomiary)): `npm run perf` (pełny zestaw) lub `npm run perf:smoke` (szybka weryfikacja).
 
 ## 3. Testy jednostkowe
@@ -194,4 +196,5 @@ osoba się zawahała. Wyniki porównamy z punktami bólu z map podróży.
 | 5.12.2026 | testy API dla ADR-020 (`DELETE /api/goals/:id`, łącznie 235 testów), migracja scenariuszy k6 i `startServer` do TS, poprawki po code review, ADR-021 oraz zarchiwizowane snapshoty wyników w `docs/testy/snapshots/` |
 | 6.12.2026 | wdrożenie animacji, przejść i nagród (ADR-022), tryb `reducedMotion: 'reduce'` dla testów funkcjonalnych, 14 nowych scenariuszy E2E w `animacje.spec.ts` (łącznie **58/58 PASS**) oraz weryfikacja trybu pokazu `npm run test:e2e:demo` z pełnymi animacjami |
 | do prezentacji (13.12.2026) | sesja ręczna UAT z 3–5 osobami spoza zespołu i podsumowanie obserwacji |
+| 31.12.2026 | fuzzing backendu z poprawkami znalezionych błędów, uruchamiany w CI ([FUZZING.md](FUZZING.md)) |
 | później | testy dla US04–US05, uruchamianie testów w CI przy każdym PR |

@@ -117,6 +117,7 @@ Polecenie to równolegle uruchamia:
 | `npm run format:check`   | Sprawdza formatowanie bez zmieniania plików                                                        |
 | `npm run typecheck`      | Sprawdza typy TypeScript w serwerze i kliencie                                                     |
 | `npm test`               | Uruchamia testy API serwera (Vitest + Supertest, osobna baza `secretgoals_test`, ADR-018)          |
+| `npm run fuzz`           | Fuzzing API i walidacji na osobnej bazie `secretgoals_fuzz` ([opis](docs/testy/FUZZING.md))        |
 | `npm run check`          | Lint + formatowanie + typy (np. przed oddaniem zadania)                                            |
 | `npm run prisma:studio`  | Otwiera graficzny interfejs Prisma Studio dla bazy PostgreSQL                                      |
 | `npm run prisma:migrate` | Tworzy/aktualizuje bazę z migracji; po zmianie schematu: `npm run prisma:migrate -- --name <opis>` |

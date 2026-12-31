@@ -1,0 +1,82 @@
+{
+  "seed": 20261231,
+  "runs": 300,
+  "endpoints": 30,
+  "requests": 8325,
+  "violations": 335,
+  "statuses": {
+    "200": 3779,
+    "201": 290,
+    "204": 612,
+    "302": 586,
+    "400": 1539,
+    "401": 529,
+    "404": 558,
+    "409": 1,
+    "413": 52,
+    "431": 44,
+    "500": 335
+  },
+  "problems": [
+    {
+      "problem": "500: Database error. Code: `22021`. Message: `invalid byte sequence for encoding \"UTF8\": 0x00`",
+      "count": 52,
+      "endpoints": 12,
+      "example": "GET /api/goals/%00 {} \"\""
+    },
+    {
+      "problem": "500: Decompression failed",
+      "count": 44,
+      "endpoints": 11,
+      "example": "POST /api/auth/logout {\"content-type\":\"application/json\",\"content-encoding\":\"br\"} \"{}\""
+    },
+    {
+      "problem": "500: Failed to decode param '%'",
+      "count": 24,
+      "endpoints": 12,
+      "example": "GET /api/goals/% {} \"\""
+    },
+    {
+      "problem": "500: Failed to decode param '%C0%80'",
+      "count": 4,
+      "endpoints": 2,
+      "example": "DELETE /api/goals/__proto__/progress/%C0%80 {} \"\""
+    },
+    {
+      "problem": "500: Failed to decode param '%E0%A4%A'",
+      "count": 47,
+      "endpoints": 13,
+      "example": "GET /api/goals/%E0%A4%A {} \"\""
+    },
+    {
+      "problem": "500: Failed to decode param '%zz'",
+      "count": 44,
+      "endpoints": 13,
+      "example": "GET /api/goals/%zz {} \"\""
+    },
+    {
+      "problem": "500: Raw query failed. Code: `22021`. Message: `invalid byte sequence for encoding \"UTF8\": 0x00`",
+      "count": 8,
+      "endpoints": 2,
+      "example": "DELETE /api/goals/%00/progress/3ca12e20-2637-4b0e-b0fd-4ca523673ffc {} \"\""
+    },
+    {
+      "problem": "500: incorrect header check",
+      "count": 46,
+      "endpoints": 11,
+      "example": "POST /api/auth/logout {\"content-type\":\"application/json\",\"content-encoding\":\"gzip\"} \"{}\""
+    },
+    {
+      "problem": "500: unsupported charset \"NIEZNANY\"",
+      "count": 34,
+      "endpoints": 11,
+      "example": "POST /api/auth/logout {\"content-type\":\"application/json; charset=nieznany\"} \"{}\""
+    },
+    {
+      "problem": "500: unsupported content encoding \"nieznany\"",
+      "count": 32,
+      "endpoints": 12,
+      "example": "POST /api/auth/logout {\"content-type\":\"application/json\",\"content-encoding\":\"nieznany\"} \"{}\""
+    }
+  ]
+}
