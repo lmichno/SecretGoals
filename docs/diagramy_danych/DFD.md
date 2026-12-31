@@ -269,7 +269,7 @@ flowchart TB
 | 4   | Wyliczanie statystyk            | US03       | w odpowiedziach celów (seria, procent)                      | nie                    |
 | 5   | Publikowanie w feedzie          | US04, US05 | wewnętrzny (serwisy), poradniki przez konto zespołu        | nie                    |
 | 6   | Przeglądanie feedu i komentowanie | US04     | `GET /api/feed`, `GET`, `POST /api/posts/:id/comments`      | nie                    |
-| 7   | Dopasowanie rówieśnika i wsparcie | US05     | `GET /api/goals/:id/peer`, `POST /api/posts/:id/support`    | nie                    |
+| 7   | Dopasowanie rówieśnika i wsparcie | US05     | `GET /api/goals/:id/peer`, `POST /api/posts/:id/support`    | tak                    |
 
 ### 2.4 Reguły przepływów w całej aplikacji
 

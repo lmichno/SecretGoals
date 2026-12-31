@@ -31,7 +31,7 @@ danych) zapisujemy tutaj _przed_ ich wdrożeniem.
 | ADR-009 | Walidacja danych na serwerze i w kliencie                         | Zaakceptowana | Częściowo | Procesu           |
 | ADR-010 | Zmiany schematu bazy przez migracje Prisma                        | Zaakceptowana | Tak       | Dane              |
 | ADR-011 | Model danych i feed oparty na tabeli `Post`                       | Zaakceptowana | Częściowo | Logiczny, Dane    |
-| ADR-012 | Dopasowanie „rówieśnika” (US05) po kategorii celu                 | Zaakceptowana | Nie       | Logiczny, Procesu |
+| ADR-012 | Dopasowanie „rówieśnika” (US05) po kategorii celu                 | Zaakceptowana | Tak       | Logiczny, Procesu |
 | ADR-013 | Frontend: routing, stan i komunikacja z API                       | Zaakceptowana | Nie       | Deweloperski      |
 | ADR-014 | Responsywny web zamiast aplikacji mobilnej                        | Zaakceptowana | Tak       | Fizyczny          |
 | ADR-015 | Jakość kodu: Oxlint, Prettier, Husky i review przez Pull Request  | Zaakceptowana | Tak       | Deweloperski      |
@@ -570,7 +570,7 @@ Zasady modelu:
 
 ## ADR-012: Dopasowanie „rówieśnika” (US05) po kategorii celu
 
-**Status:** Zaakceptowana · **Data:** 2026-10-29 (uzupełniona 2026-11-08)
+**Status:** Zaakceptowana · **Data:** 2026-10-29 (uzupełniona 2026-11-08 i 2026-12-31)
 
 ### Kontekst
 
@@ -584,10 +584,17 @@ Musieliśmy zdefiniować „podobieństwo” tak, żeby dało się je zaimplemen
   `kariera`, `zdrowie`, `inne` (jedno źródło na serwerze: `server/src/domain/goalRules.ts`).
   Gdy klient nie poda kategorii, serwer zapisuje `inne`.
 - Rówieśnik to **publiczny cel innego użytkownika w tej samej kategorii** (i tego samego typu, jeśli
-  taki istnieje), z aktywnością (wpis postępu) w ostatnich 7 dniach. Spośród pasujących wybieramy
-  losowo.
+  taki istnieje), z aktywnością (wpis postępu) w ostatnich 7 dniach, licząc dzisiejszy. Cel musi być
+  aktywny: zakończone i zarchiwizowane pomijamy.
+- Spośród pasujących wybieramy losowo, ale **wynik jest stały przez cały dzień** dla danego celu
+  (najmniejszy skrót SHA-256 z id celu, dnia i id kandydata). Dzięki temu po „Wspieram” i po
+  odświeżeniu ekranu użytkownik widzi tę samą osobę, a następnego dnia może zobaczyć kogoś innego.
+- Szanujemy ustawienia profilu (ADR-025): kto ukrył się w „Podobne cele”, nie jest rówieśnikiem, a
+  tekst kamieni milowych pokazujemy tylko, gdy autor ich nie ukrył.
 - Odpowiada za to `GET /api/goals/:id/peer`, który zwraca post celu rówieśnika (alias, tytuł,
-  krótkie podsumowanie postępu) albo `204`, gdy nikt nie pasuje (UI wtedy nie pokazuje sekcji).
+  statystyki; ten sam obiekt co w feedzie) i jego ostatnią udostępnioną notatkę, albo `204`, gdy nikt
+  nie pasuje (UI pokazuje wtedy stan „Szukamy kogoś z podobnym celem”). Notatki, której autor nie
+  udostępnił, nie zwracamy. Kontrakt: [`docs/api/peer.md`](api/peer.md).
 - Przycisk „Wspieram” tworzy rekord `Support` dla tego posta (`POST /api/posts/:id/support`).
   Ponowne kliknięcie nie tworzy duplikatu. Cofnięcie to `DELETE` na tym samym adresie (ADR-023, wdrożone w US04).
 
@@ -596,6 +603,10 @@ Musieliśmy zdefiniować „podobieństwo” tak, żeby dało się je zaimplemen
 - **Podobieństwo tekstu tytułów (wyszukiwanie pełnotekstowe, embeddingi, AI):** lepsze dopasowania,
   ale złożone, trudne do przetestowania i zależne od zewnętrznych usług.
 - **Tagi wpisywane przez użytkownika:** elastyczne, ale literówki i synonimy psują dopasowanie.
+- **Nowe losowanie przy każdym żądaniu:** prostsze, ale karta zmieniałaby osobę po każdym
+  odświeżeniu, także zaraz po kliknięciu „Wspieram”.
+- **Zapamiętanie pary w bazie:** stały rówieśnik na dłużej, ale wymaga nowej tabeli i obsługi osób,
+  które przestały być aktywne.
 
 ### Konsekwencje
 
