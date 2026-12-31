@@ -51,7 +51,7 @@ describe('parseProgressInput', () => {
     expect(parseProgressInput({ amount: 100.456 }, goal('amount'), NOW).value).toBe(100.46)
   })
 
-  it.each([undefined, 0, -5, '100', Number.NaN])('kwota %j jest odrzucana', (amount) => {
+  it.each([undefined, 0, 0.004, -5, '100', Number.NaN])('kwota %j jest odrzucana', (amount) => {
     expect(fieldErrors({ amount }, 'amount')).toEqual({ amount: 'Podaj kwotę większą od 0 zł' })
   })
 

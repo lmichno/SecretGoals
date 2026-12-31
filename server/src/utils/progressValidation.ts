@@ -1,5 +1,6 @@
 import { addDays, dayToDate, parseDay, todayInAppZone } from '../domain/days.js'
 import { GOAL_AMOUNT_MAX, type GoalType } from '../domain/goalRules.js'
+import { roundToGrosze } from '../domain/goalStats.js'
 import {
   BACKFILL_DAYS,
   KINDS_BY_GOAL_TYPE,
@@ -37,12 +38,12 @@ export function parseProgressInput(
   let value = 1
   if (kind === 'deposit' && !fields.kind) {
     const amount = data.amount
-    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || roundToGrosze(amount) <= 0) {
       fields.amount = 'Podaj kwotę większą od 0 zł'
     } else if (amount > GOAL_AMOUNT_MAX) {
       fields.amount = 'Kwota może wynosić najwyżej 10 000 000 zł'
     } else {
-      value = Math.round(amount * 100) / 100
+      value = roundToGrosze(amount)
     }
   }
 
