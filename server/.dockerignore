@@ -12,9 +12,11 @@ coverage
 **/*.db-*
 src/generated
 test
+fuzz
 perf
 requests
 vitest.config.ts
+vitest.fuzz.config.ts
 tsconfig.test.json
 .git
 .gitignore
