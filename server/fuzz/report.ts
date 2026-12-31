@@ -68,7 +68,7 @@ export class FuzzReport {
       statuses,
     }
     const findings = [...this.findings.values()]
-      .sort((a, b) => b.count - a.count)
+      .toSorted((a, b) => b.count - a.count)
       .map((f) => ({ ...f, example: f.example.slice(0, EXAMPLE_MAX_LENGTH) }))
 
     mkdirSync(RESULTS_DIR, { recursive: true })

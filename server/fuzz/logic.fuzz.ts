@@ -47,6 +47,8 @@ async function always<T>(arb: fc.Arbitrary<T>, check: (value: T) => void) {
   )
 }
 
+const encode = (value: unknown) => Buffer.from(JSON.stringify(value) ?? '').toString('base64url')
+
 const goalBody = bodyFor({
   title: trickyString,
   description: trickyString,
@@ -132,8 +134,6 @@ describe(`fuzzing walidacji (FUZZ_SEED=${FUZZ_SEED})`, () => {
   })
 
   it('parseIdToken: uszkodzony token Google zawsze daje kontrolowany błąd', async () => {
-    const encode = (value: unknown) =>
-      Buffer.from(JSON.stringify(value) ?? '').toString('base64url')
     const token = fc.oneof(
       trickyString,
       trickyValue.map((payload) => `x.${encode(payload)}.x`)
