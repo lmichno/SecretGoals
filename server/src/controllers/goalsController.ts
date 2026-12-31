@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import { getAuthUserId } from '../middleware/requireAuth.js'
 import * as goalsService from '../services/goalsService.js'
+import * as peerService from '../services/peerService.js'
 import { parseGoalInput, parseGoalUpdate } from '../utils/goalValidation.js'
 import { HttpError } from '../utils/httpError.js'
 
@@ -15,6 +16,16 @@ export async function getGoal(req: Request, res: Response) {
   const goal = await goalsService.findOwnGoal(getAuthUserId(req), String(req.params.id))
   if (!goal) throw new HttpError(404, 'Nie znaleziono celu')
   res.json(goal)
+}
+
+/** GET /api/goals/:id/peer (US05): osoba z podobnym celem albo 204, gdy nikt nie pasuje */
+export async function getPeer(req: Request, res: Response) {
+  const peer = await peerService.findPeer(getAuthUserId(req), String(req.params.id))
+  if (!peer) {
+    res.status(204).end()
+    return
+  }
+  res.json(peer)
 }
 
 /** POST /api/goals (US02): właściciel zawsze z tokenu, nigdy z body (ADR-008) */

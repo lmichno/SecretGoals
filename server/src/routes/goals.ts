@@ -3,6 +3,7 @@ import {
   createGoal,
   deleteGoal,
   getGoal,
+  getPeer,
   listGoals,
   updateGoal,
 } from '../controllers/goalsController.js'
@@ -17,6 +18,7 @@ router.use(requireAuth)
 router.get('/', asyncHandler(listGoals))
 router.post('/', asyncHandler(createGoal))
 router.get('/:id', asyncHandler(getGoal))
+router.get('/:id/peer', asyncHandler(getPeer))
 router.patch('/:id', asyncHandler(updateGoal))
 router.delete('/:id', asyncHandler(deleteGoal))
 router.get('/:id/progress', asyncHandler(listProgress))
