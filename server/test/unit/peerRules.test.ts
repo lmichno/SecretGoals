@@ -25,7 +25,7 @@ describe('pickPeer (ADR-012)', () => {
     const picked = pickPeer(goal, daily, '2026-12-31')!
     const others = daily.filter((c) => c.id !== picked.id)
 
-    expect(pickPeer(goal, daily.toReversed(), '2026-12-31')).toEqual(picked)
+    expect(pickPeer(goal, daily.map((_, i) => daily.at(-1 - i)!), '2026-12-31')).toEqual(picked)
     expect(pickPeer(goal, [others[0]!, picked], '2026-12-31')).toEqual(picked)
   })
 
