@@ -1,0 +1,17 @@
+# Ręczne żądania do API rówieśnika (US05). Otwórz w VS Code z rozszerzeniem REST Client
+# (humao.rest-client). Serwer: npm run dev:server. Kontrakt: docs/api/peer.md
+# Najpierw zaloguj się kontem demo (requests/goals.http), id celu weź z GET /goals.
+# Po seedzie rówieśnika ma cel „Zero nikotyny”, a „Codzienne czytanie” daje 204.
+
+@api = http://localhost:5000/api
+@goalId = WKLEJ-ID-MOJEGO-CELU
+@postId = WKLEJ-POST-ID-Z-ODPOWIEDZI
+
+### US05 sc. 1: rówieśnik z podobnym celem (200 albo 204)
+GET {{api}}/goals/{{goalId}}/peer
+
+### US05 sc. 2: „Wspieram”
+POST {{api}}/posts/{{postId}}/support
+
+### Cofnij wsparcie
+DELETE {{api}}/posts/{{postId}}/support
