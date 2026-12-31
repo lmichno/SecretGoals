@@ -120,15 +120,16 @@ export function parseIdToken(idToken: string, clientId: string, now = Date.now()
   const parts = idToken.split('.')
   if (parts.length !== 3) throw new Error('Niepoprawny format id_token')
 
-  let payload: Record<string, unknown>
+  let decoded: unknown
   try {
-    payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as Record<
-      string,
-      unknown
-    >
+    decoded = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
   } catch {
     throw new Error('Niepoprawny payload id_token')
   }
+  if (typeof decoded !== 'object' || decoded === null) {
+    throw new Error('Niepoprawny payload id_token')
+  }
+  const payload = decoded as Record<string, unknown>
 
   if (typeof payload.iss !== 'string' || !GOOGLE_ISSUERS.includes(payload.iss)) {
     throw new Error('Niepoprawny wydawca id_token')

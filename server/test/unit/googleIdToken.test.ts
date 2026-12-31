@@ -26,6 +26,12 @@ describe('parseIdToken (ADR-016)', () => {
     expect(profile).toEqual({ sub: '123', email: 'ala@gmail.com', emailVerified: true })
   })
 
+  it.each([null, 1, 'tekst'])('odrzuca payload %j, który nie jest obiektem', (payload) => {
+    const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url')
+
+    expect(() => parseIdToken(`e30.${encoded}.sig`, CLIENT_ID, NOW)).toThrow('Niepoprawny payload')
+  })
+
   it('odrzuca token dla innej aplikacji', () => {
     expect(() => parseIdToken(token({ aud: 'inna' }), CLIENT_ID, NOW)).toThrow(/innej aplikacji/)
   })
