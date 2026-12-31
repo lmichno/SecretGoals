@@ -23,6 +23,17 @@ function isPayloadTooLargeError(err: unknown): boolean {
   )
 }
 
+/**
+ * Status 4xx błędu, którym Express lub body-parser odrzuca żądanie (zły zapis %, charset,
+ * kompresja), albo null. Samo pole `status` nie wystarcza, bo mają je też błędy zewnętrznych API.
+ */
+function getBadRequestStatus(err: unknown): number | null {
+  if (!(err instanceof Error)) return null
+  const { status, expose } = err as Error & { status?: unknown; expose?: unknown }
+  if (typeof status !== 'number' || status < 400 || status > 499) return null
+  return expose === true || err instanceof URIError ? status : null
+}
+
 function hasAnyCode(codes: Set<string>, target: Set<string>): boolean {
   for (const code of codes) {
     if (target.has(code)) return true
@@ -80,6 +91,15 @@ export function errorHandler(err: unknown, req: Request, res: Response, next: Ne
   // Zbyt duża treść żądania (express.json / body-parser)
   if (isPayloadTooLargeError(err)) {
     res.status(413).json({ error: 'Przesłane dane są zbyt duże' })
+    return
+  }
+
+  // Pozostałe żądania, których Express nie umie odczytać
+  const badRequestStatus = getBadRequestStatus(err)
+  if (badRequestStatus !== null) {
+    res.status(badRequestStatus).json({
+      error: badRequestStatus === 415 ? 'Nieobsługiwany format danych' : 'Niepoprawne żądanie',
+    })
     return
   }
 
